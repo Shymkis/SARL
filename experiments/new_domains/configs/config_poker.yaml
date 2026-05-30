@@ -1,0 +1,32 @@
+environment: kuhn_poker
+
+# Training
+n_episodes: 500
+seeds: [0, 1, 2]
+lambda_values: [-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0]
+surrogate_type: dt_d4
+opponent_policy: call_any   # {random, call_any, strong_hand, always_fold}
+
+# Surrogate update schedule
+surrogate_update_freq: 10   # refit surrogate every N episodes
+surrogate_window: 500       # rolling window size (obs examples)
+
+# Agent (DQN)
+obs_dim: 6
+action_dim: 2
+lr: 0.001
+gamma: 0.99
+batch_size: 64
+epsilon_start: 1.0
+epsilon_end: 0.05
+epsilon_decay: 0.99
+
+# Logging
+log_freq: 50
+win_window: 50              # rolling window for win_rate logging
+
+# Hypotheses to verify:
+# H1: SAD agents (λ < 0) achieve lower surrogate accuracy (bluffing behavior)
+# H2: At λ=-1, surrogate accuracy → 0.5 (pure-chance binary prediction)
+# H3: SAT agents (λ > 0) become more predictable, readable betting patterns
+# H4: Non-monotonic robustness: intermediate λ ≈ -0.5 outperforms λ=-1 under adaptive adversary

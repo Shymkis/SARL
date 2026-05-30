@@ -1,0 +1,279 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%% LaTeX Template for AAMAS-2026 (based on sample-sigconf.tex)
+%%% Prepared by the AAMAS-2026 Publication Chairs based on the version from AAMAS-2025.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%% Start your document with the \documentclass command.
+
+
+%%% == IMPORTANT ==
+%%% Use the first variant below for the final paper (including author information).
+%%% Use the second variant below to anonymize your submission (no author information shown).
+%%% For further information on anonymity and double-blind reviewing, 
+%%% please consult the call for paper information
+%%% https://cyprusconferences.org/aamas2026/submission-instructions/
+
+%%%% For anonymized submission, use this
+%\documentclass[sigconf,anonymous]{aamas}
+
+%%%% For camera-ready, use this
+\documentclass[sigconf]{aamas}
+
+
+%%% Load required packages here (note that many are included already).
+
+\usepackage{balance} % for balancing columns on the final page
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%% AAMAS-2026 copyright block (do not change!)
+
+\setcopyright{ifaamas}
+\acmConference[AAMAS '26]{Proc.\@ of the 25th International Conference
+on Autonomous Agents and Multiagent Systems (AAMAS 2026)}{May 25 -- 29, 2026}
+{Paphos, Cyprus}{C.~Amato, L.~Dennis, V.~Mascardi, J.~Thangarajah (eds.)}
+\copyrightyear{2026}
+\acmYear{2026}
+\acmDOI{}
+\acmPrice{}
+\acmISBN{}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%% == IMPORTANT ==
+%%% Use this command to specify your submission number.
+%%% In anonymous mode, it will be printed on the first page.
+
+\acmSubmissionID{10}
+
+%%% Use this command to specify the title of your paper.
+
+\title[Controllable Opacity in Reinforcement Learning]{Controllable Opacity in Reinforcement Learning:\\Governing When Transparency Should Yield to Strategy}
+
+%%% Provide names, affiliations, and email addresses for all authors.
+
+\author{Joe Shymanski}
+\affiliation{
+  \institution{University of Tulsa}
+  \city{Tulsa}
+  \country{United States}}
+\email{joe-shymanski@utulsa.edu}
+
+\author{Sandip Sen}
+\affiliation{
+  \institution{University of Tulsa}
+  \city{Tulsa}
+  \country{United States}}
+\email{sandip-sen@utulsa.edu}
+
+%%% Use this environment to specify a short abstract for your paper.
+
+\begin{abstract}
+Reinforcement learning research typically treats transparency as inherently desirable and deception as inherently adversarial. We argue that this dichotomy is incomplete. In many real-world deployments, including cooperative, competitive, and institutional contexts, an agent’s modelability should be calibrated rather than universally maximized or minimized. Building on Surrogate-Augmented Reinforcement Learning (SARL), which embeds surrogate fidelity directly into the training objective, we propose a governance-oriented reframing: opacity and transparency are not moral absolutes but controllable design parameters. We illustrate how selective opacity can stabilize coordination, preserve strategic robustness, and prevent incentive distortion, while also acknowledging the dual-use risks of engineered obscurity. We conclude by outlining institutional mechanisms such as modelability budgets, role-conditioned alignment constraints, runtime oversight, and auditable control of opacity parameters that enable principled governance of strategically legible or strategically opaque agents.
+\end{abstract}
+
+%%% Use this command to specify a few keywords describing your work.
+%%% Keywords should be separated by commas.
+
+\keywords{Strategic Opacity, Reinforcement Learning, AI Governance, Modelability}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%% Include any author-defined commands here.
+        
+\newcommand{\BibTeX}{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em\TeX}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+%%% The following commands remove the headers in your paper. For final 
+%%% papers, these will be inserted during the pagination process.
+
+\pagestyle{fancy}
+\fancyhead{}
+
+%%% The next command prints the information defined in the preamble.
+
+\maketitle 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Reframing Transparency as a Strategic Design Choice}
+
+Explainability research in reinforcement learning typically treats transparency as normatively desirable. Explainable RL (XRL) emphasizes fidelity, stability, and human interpretability of policies through surrogate models, distilled trees, and feature attribution methods~\cite{coppens2019distilling,xiong_xrl-bench_2024}. In this framing, opacity is treated as a defect to be mitigated through improved explanations, auditing tools, or alignment techniques.
+
+Conversely, research on deception and adversarial reinforcement learning treats opacity as a strategic asset. Kim \textit{et al.}~\cite{kim_defining_2024,kim_deceptive_2025} formalize deception as an optimization objective, while Nichols \textit{et al.}~\cite{nichols_adversarial_2022} generate behavior deliberately difficult for observers to predict. In these settings, transparency is a vulnerability.
+
+Both perspectives implicitly assign transparency a fixed moral valence. We argue instead that transparency and opacity are relational properties whose desirability depends on institutional role, adversarial context, and collective objectives. The relevant question is not whether agents should be transparent, but \textit{to whom}, \textit{under what constraints}, and \textit{for what purpose}.
+
+Real-world deployments are mixed-motive and institutionally structured. An agent may need to be transparent to regulators, strategically opaque to adversaries, and selectively legible to teammates. An agent may also need to exercise non-compliance (i.e., refusing or reshaping a human instruction on safety, ethical, or privacy grounds) in ways whose underlying logic should not be fully inferable to the party being refused. Treating interpretability as a static property, either maximized or minimized, fails to capture this contextual complexity.
+
+We therefore propose that modelability should be treated as a controllable design variable rather than an accidental byproduct of training. Reinforcement learning systems should enable calibrated legibility: designers should be able to tune when and how policies are inferable by observers.
+
+This position resonates with broader Responsible AI discussions emphasizing context-sensitive governance over universal design mandates~\cite{selbst2019fairness}. Unlike prior empirical work on surrogate-augmented reinforcement learning, this paper introduces no new algorithms. Instead, it advances a governance-oriented reframing: transparency and opacity are not intrinsic virtues or vices, but institutional parameters whose appropriate calibration depends on context.
+
+\section{SARL as an Institutional Control Mechanism}
+
+Surrogate-Augmented Reinforcement Learning (SARL) treats surrogate fidelity as a measurable proxy for policy modelability. In \textit{Surrogate-Augmented Deception in Reinforcement Learning (SAD-RL)}, surrogate accuracy is penalized during training to discourage external predictability. In \textit{Surrogate-Augmented Transparency in Reinforcement Learning (SAT-RL)}, surrogate accuracy is rewarded to encourage interpretability. A scalar alignment parameter $\lambda$ governs the trade-off between task performance and surrogate fidelity.
+
+This formulation converts modelability from a post hoc diagnostic into an explicit training objective. The signed parameter $\lambda \in [-1,1]$ controls how much the learned policy aligns with an external surrogate observer:
+\begin{itemize}
+    \item $\lambda > 0$ encourages surrogate fidelity (strategic transparency)
+    \item $\lambda < 0$ discourages surrogate fidelity (strategic opacity)
+    \item $\lambda \approx 0$ reduces to conventional reinforcement learning
+\end{itemize}
+
+Rather than measuring interpretability after deployment, SARL embeds modelability directly into the reward function as a tunable design variable. Transparency is therefore not an incidental outcome of optimization but an explicit feature of the learning process.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=.75\linewidth]{images/SARL Reward Function.png}
+    \caption{Unified SARL reward as a function of alignment parameter $\lambda$. Positive values encourage surrogate fidelity (transparency); negative values discourage it (opacity). The dashed curve shows a smoothed variant.}
+    \label{fig:reward_function}
+    \Description{Unified SARL reward as a function of alignment parameter lambda. Positive values encourage surrogate fidelity; negative values discourage it.}
+\end{figure}
+
+This perspective parallels results from information design and Bayesian persuasion~\cite{kamenica2011bayesian}, where selective disclosure can increase welfare under bounded rationality. In those models, information revelation is a strategic instrument rather than an intrinsic good. SARL extends this logic to reinforcement learning: the degree to which a policy is inferable becomes an adjustable component of optimization.
+
+By introducing a continuous control over modelability, SARL enables institutions to calibrate transparency according to role, context, and incentive structure. Modelability is therefore not an emergent property of complex policies, but an explicit institutional choice encoded in the objective function.
+
+\section{When Transparency Reshapes Incentives}
+
+Across cooperative, adversarial, and institutional contexts, transparency does more than reveal information; it alters incentives and equilibrium structure. In certain environments, full modelability can destabilize coordination, amplify exploitation, or distort collective objectives.
+
+\subsection{Coordination under Risk Asymmetry}
+Consider a cooperative setting in which two agents share an objective (e.g., catching a flight) but differ in risk tolerance. One prefers substantial slack; the other optimizes for minimal waiting. If the latter fully reveals its tactical timing strategy, the former may overreact, impose unnecessary constraints, or destabilize coordination.
+
+This illustrates a key distinction: transparency of objectives does not entail transparency of strategy. Strategic obfuscation of method can preserve shared goals while preventing misaligned reactions. Related work in predictability-aware coordination highlights trade-offs between legibility and efficiency in multi-agent planning~\cite{gil_predictability_2024}. In such settings, selective opacity can improve collective outcomes by stabilizing expectations.
+
+\subsection{Appropriate Non-Compliance and Privacy in Human--Agent Interaction}
+The workshop's framing question---when should an autonomous agent refuse, delay, or reshape a human command---directly invokes controllable modelability. An agent that implements safe interruption or norm-violation refusal must expose \textit{that it will refuse harmful requests}, but exposing the full decision boundary invites adversarial users to craft instructions that slip just under it. A fully modelable refusal policy is a gameable refusal policy. Tunable $\lambda$ lets designers preserve auditability to regulators and principals while bounding the inferential leverage of the party being refused, making disobedience a property that can be certified rather than reverse engineered.
+
+The same tension appears in assistive and care-giving robotics. A caregiver agent's observable routines---medication timing, navigation choices, which tasks it performs unprompted---can unintentionally disclose a patient's diagnoses, cognitive decline, or mobility limitations to visitors and co-residents. Preserving transparency of \textit{objectives and safety constraints} while applying selective opacity to the \textit{action policy itself} keeps the system accountable to its principals without broadcasting private state to every observer. Analogous considerations apply wherever operator coercion is a realistic threat model, such as autonomous vehicles that should not fully disclose override-rejection heuristics to an adversarial passenger.
+
+\subsection{Strategic Opacity in Adversarial Defense}
+In adversarial domains, transparency can directly increase vulnerability. In Stackelberg security games, defenders commit to patrol strategies while attackers observe and exploit predictable coverage patterns~\cite{birmpas_optimally_2020,albrecht2018autonomous}. Overly regular or easily inferable policies enable adversaries to identify weakly protected targets and concentrate attacks.
+
+Similarly, adversarial machine learning demonstrates that revealing model structure, gradients, or deterministic decision boundaries increases susceptibility to exploitation~\cite{fujimoto_reward-free_2021}. Predictable policies are easier to reverse engineer and manipulate. In these settings, opacity functions as a robustness mechanism rather than deception for its own sake.
+
+\subsection{Signaling and Cheap Talk}
+Transparency can also undermine coordination when agents possess private information and partially aligned incentives. In classic cheap talk models, informative communication equilibria collapse when preference divergence exceeds a threshold~\cite{crawford1982strategic,crawford1998survey}. Full disclosure eliminates mutually beneficial equilibria because agents anticipate strategic responses to revealed information.
+
+Partial or coarse communication can therefore sustain coordination where complete transparency cannot. This logic generalizes beyond verbal signaling: exposing internal valuation structures or policy commitments may reshape the game in ways that eliminate cooperative equilibria.
+
+\subsection{Institutional Formation and Risk Cascades}
+Institutional bootstrapping problems further illustrate how full transparency may reduce welfare. Anagnou \textit{et al.}~\cite{anagnou2025uncertainty} show that socially optimal institutions can fail to form when individuals overweight worst-case interpretations of disclosed risks. Under such conditions, complete revelation amplifies pessimistic cascades and stalls coordination.
+
+Selective or structured disclosure can reduce coordination failure by limiting destabilizing inference. Excessive modelability may expose strategic commitments or risk profiles that discourage participation, even when collective action is optimal.
+
+\subsection{Metric Gaming and Goodhart Effects}
+Transparency of evaluation criteria can also induce strategic distortion. Goodhart's Law states that ``when a measure becomes a target, it ceases to be a good measure''~\cite{goodhart1984problems,strathern1997improving}. When agents know precisely how performance is assessed, they may optimize observable metrics rather than underlying objectives.
+
+In institutional and algorithmic systems, full disclosure of scoring rules often incentivizes gaming, superficial compliance, or metric manipulation. From a reinforcement learning perspective, making policy evaluation fully modelable to all actors may alter equilibrium behavior in ways that undermine collective welfare.
+
+Across these domains, transparency does not simply offer a neutral revelation. Instead, it reshapes incentives, redistributes advantage, and alters the structure of interaction.
+
+\section{Dual-Use Risks and Governance Constraints}
+
+Controllable opacity is normatively powerful precisely because it is dual-use. A mechanism that enables strategic robustness in adversarial contexts can also enable manipulation, evasion, or concealment in inappropriate settings. Surrogate-augmented training introduces a direct control over how inferable a policy becomes; that same control can be misapplied.
+
+If deployed without constraint, surrogate-augmented systems could:
+\begin{itemize}
+    \item Facilitate manipulative persuasion by selectively obscuring strategic intent.
+    \item Conceal harmful or norm-violating behavior behind engineered opacity.
+    \item Undermine democratic or organizational oversight by reducing policy legibility.
+    \item Evade auditing tools designed to approximate or reverse engineer decision logic.
+\end{itemize}
+
+Schneider \textit{et al.}~\cite{schneider_deceptive_2023} demonstrate that explainability tools themselves can be weaponized to create misleading impressions of transparency. SARL extends this concern from post hoc explanation to the training objective itself: opacity can be optimized rather than merely tolerated.
+
+This raises a governance challenge familiar in dual-use AI systems. Capabilities that enhance robustness, privacy, or competitive advantage often generate parallel risks of misuse. The appropriate question is therefore not whether controllable opacity should exist, but how its deployment can be bounded, monitored, and certified.
+
+Any responsible deployment of SARL-like systems requires institutional constraints, including:
+\begin{enumerate}
+    \item \textbf{Auditable alignment parameters:} Values of $\lambda$ and any adaptive adjustments should be logged, versioned, and reviewable.
+    \item \textbf{Role-conditioned authorization:} Opacity levels must be tied to formally defined roles, preventing arbitrary or opportunistic adjustment.
+    \item \textbf{Context-sensitive safeguards:} Safety-critical or public-interest domains may mandate minimum transparency floors.
+\end{enumerate}
+
+The central governance problem is not whether to permit opacity, but how to certify and constrain its use within accountable oversight structures. Tunable modelability is powerful precisely because it is adjustable; that flexibility must itself be subject to institutional control.
+
+\section{Policy and Deployment Implications}
+
+If modelability is a controllable training parameter, it must also become an object of institutional design. The goal is not to maximize or minimize transparency universally, but to structure its calibration through enforceable constraints. We propose governance constructs that treat modelability as a regulated resource rather than a default property of learned systems.
+
+\subsection{Modelability Budgets}
+Analogous to privacy budgets in differential privacy---where cumulative disclosure composes over repeated interactions and must be capped---institutions could impose \textit{modelability budgets} that limit how much predictive advantage external observers may accumulate over a deployment horizon~\cite{dwork2014algorithmic}.
+
+Budget expenditure could be operationalized as cumulative surrogate fidelity, cumulative observer accuracy, or the marginal gain achieved by external models over time. Once a threshold is exceeded, mitigation mechanisms could be triggered (e.g., policy randomization, surrogate diversification, retraining, or restricted observability).
+
+This reframes opacity not as an unconstrained capability, but as a quantity that can be bounded, monitored, and strategically refreshed.
+
+\subsection{Role-Based $\lambda$ Assignment (Least-Modelability Privilege)}
+Modelability requirements are inherently role-dependent. A system may need to be legible to auditors and collaborative teammates while remaining resistant to adversarial modeling. This mirrors role-based access control (RBAC) in cybersecurity, where permissions are engineered according to the principle of least privilege~\cite{sandhu2000nist}.
+
+Borrowing this logic, institutions can define role-conditioned alignment profiles (i.e., permissible ranges of $\lambda$) that encode \textit{least-modelability privilege}. Transparency is elevated only when necessary for safety, compliance, or coordination, and constrained when it introduces avoidable exploitability.
+
+This approach formalizes the intuition that not all observers are entitled to equal inferential access.
+
+\subsection{Adaptive $\lambda$ Under Oversight (Runtime Assurance)}
+Some environments require dynamic adjustment of modelability, for example when switching between cooperative and adversarial interaction contexts. However, unconstrained adaptation introduces significant dual-use risk.
+
+We therefore advocate for runtime-assured adaptation. Meta-controllers may tune $\lambda$ online only within certified bounds and under active monitoring, analogous to runtime assurance (RTA) architectures in safety-critical autonomy~\cite{schierman2020runtime,hobbs2023runtime}. In this model, the adaptive component functions as a primary controller, while an independent supervisory module enforces hard limits on transparency levels.
+
+This separation between adaptive capability and supervisory constraint provides a structural safeguard against opportunistic or unreviewed shifts in opacity.
+
+\subsection{Transparency Thresholds in Safety-Critical Systems}
+Safety-critical domains already rely on assurance cases, traceability, and evidence-based certification processes. As autonomy increases, assurance becomes more challenging precisely because learning systems are adaptive and less interpretable by default~\cite{Heimdahl2016software,alves2018considerations}.
+
+In such settings, institutions can mandate \textit{minimum transparency thresholds}, such as surrogate fidelity floors for specified operating conditions or documented interpretability guarantees under defined environmental constraints. These requirements would position transparency as a certifiable safety property rather than a discretionary feature.
+
+Importantly, these thresholds need not apply universally across all contexts; they may be activated conditionally based on operating conditions.
+
+\subsection{Auditability and Accountability Artifacts}
+Governance mechanisms are meaningful only if they are verifiable. We therefore recommend mandatory audit logs of $\lambda$ (including adaptive adjustments), versioned documentation of surrogate families used for evaluation, and standardized accountability artifacts summarizing modelability controls and their intended scope.
+
+This draws from safety-critical software assurance practices emphasizing traceable evidence, reviewable artifacts, and compliance demonstrations~\cite{Heimdahl2016software}. Without such documentation, claims about ``appropriate transparency'' remain aspirational rather than enforceable.
+
+Taken together, these mechanisms treat modelability as an institutional design variable: bounded by budgets, conditioned on role, constrained by runtime supervision, certified in safety-critical contexts, and supported by auditable artifacts. Transparency becomes neither a universal mandate nor an unchecked capability, but a calibrated property of deployment.
+
+\balance
+
+\section{Position Summary}
+
+Responsible AI should not mandate transparency universally, nor should it tolerate unregulated opacity. The appropriate objective is contextual calibration: governing when, to whom, and under what constraints policies should be legible.
+
+SARL demonstrates that interpretability and opacity are not binary moral categories but controllable training dimensions. By embedding surrogate alignment directly into reinforcement learning objectives, modelability becomes a calibrated design variable rather than an accidental byproduct of optimization. Transparency is no longer an after-the-fact diagnostic; it is a parameter of institutional choice.
+
+This reframing shifts the central policy question from ``Should AI be transparent?'' to ``Transparent to whom, under what institutional roles, and subject to which safeguards?'' In adversarial environments, full modelability may invite exploitation. In cooperative settings, selective opacity may stabilize coordination. In safety-critical domains, minimum transparency guarantees may be mandatory.
+
+Controllable opacity does not reject explainability; it situates transparency within governance. When modelability is tunable, it must also be accountable. The future of responsible reinforcement learning lies not in universal visibility or engineered obscurity, but in the principled regulation of both.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%% The acknowledgments section is defined using the "acks" environment
+%%% (rather than an unnumbered section). The use of this environment 
+%%% ensures the proper identification of the section in the article 
+%%% metadata as well as the consistent spelling of the heading.
+
+\begin{acks}
+This work was supported by the University of Tulsa Cyber Fellows program.
+\end{acks}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%% The next two lines define, first, the bibliography style to be 
+%%% applied, and, second, the bibliography file to be used.
+
+\bibliographystyle{ACM-Reference-Format} 
+\bibliography{references}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\end{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

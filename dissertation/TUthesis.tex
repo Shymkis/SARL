@@ -1,0 +1,236 @@
+%
+% The University of Tulsa TeX Template
+%
+%
+%                     Written by
+%
+%                 Richard A. Redner
+%             Associate Dean of Research
+%               and Graduate Studies
+%
+%              The University of Tulsa
+%
+%                     July 2004
+%
+%     Please see the README.TUthesis file for information
+%     on using the TUthesis template.
+%
+%              Modified November 2004
+%
+%  Summary of changes
+%      1.  section, subsection and subsubsection replaced with
+%          TUsection, TUsubsection and TUsubsubsection to correct
+%          the Table of Contents.  This will add bold face and
+%          italics to the appropriate places in the Table of Contents.
+%      2.  Spacing added between first few items in Table of Contents.
+%
+%             Modified January 31, 2005
+%
+%  Summary of changes
+%      1.  Correction made to code for the appendices so that the
+%          automatic numbering is correct for subheadings, figures
+%          and tables. TUappendix command added.
+%
+%             Modified August 15, 2005
+%
+%  Summary of changes
+%
+%      1.  Adjusted spacing after "by".
+%      2.  Added Latex option so that margins are correct
+%          for both PDFLaTeX and for LaTeX.
+%
+%             Modified June 14, 2007
+%
+%  Summary of changes
+%
+%      1.  Implementation of changes proposed by Mike Spanehower  and
+%          Jesus Gonzalez to fix the page numbering problem when tables
+%          and figures cover more than one page.
+%      2.  Implemented a test page so that users can directly verify that
+%          all of the margins are correct and made adjustments to current
+%          margins.
+%      3.  Numerous other minor changes to improve the compliance of the
+%          TeX Thesis Template.
+%
+% This TUthesis Template uses the following two style files
+%
+%       TUthesis.sty
+%       setspace.sty
+%
+% The TUthesis style file was created from scratch, but its
+% construction would not be possible without extensive use of
+% the Stanford Ph.D./Thesis style document.
+%
+% The TUthesis style and template files can be used for
+% both theses and dissertations.
+%
+% Richard D. Redner modified this template and the chapters samples
+% on August 18, 2013 to add Lorem Ipsum text, add a setting to change
+% the title of the last chapter, and add the optional argument [htp] to the floats
+% and figures to keep them from floating under the footnotes. He also changed 
+% the year to 2013.
+%
+% Richard D. Redner modified this template on April 28, 2015 to change "Advisor" and
+% "Co-advisor" to "Chair" and "Co-chair" in keeping with the examples in the Guidelines.
+% He also inserted a missing helper word in the chapter one sample.
+%
+% Richard D. Redner modified this template on February 1, 2016 to update the way
+% the user selects pdfTeX or LaTeX to avoid conflicts with standard packages including
+% graphicx.
+%
+% On August 15, 2017, Richard D. Redner modified this template for TU's new electronic submission
+% and publication process. He removed code for generating signature lines, 
+% making the Signature Page into the Committee Page.
+% He also changed the margins to be 1 inch all the way around.
+
+% On September 29, 2022 Dr. Nathan F. Hutchins modified this template to 
+% meet the new standards for The University of Tulsa. He is making this compatible with Overleaf.com.
+%   1. Fix margins and spacing
+%   2. Added examples of how to work in this document (Directories, Figures, etc)
+%   
+
+\documentclass[12pt,letterpaper]{report}
+
+\RequirePackage{setspace}
+\usepackage{boxedminipage}
+
+%% Hutchins 30-SEPT-2022
+%% added to have blocks of dummy text to test margins and breaks!
+%% also just to show some silly examples of cool things 
+\usepackage[]{lipsum} 
+\usepackage[]{graphicx}
+\usepackage[]{multirow}
+
+% Added by Richard D Redner 2017-08-16
+% If, in the List of Tables or List of Figures, the figure/table numbers
+% colide with the text, increase the 3.5em until the spacing looks good.
+% For consistency, set both the same.
+\usepackage[titles]{tocloft} 
+\cftsetindents{figure}{0em}{3.5em}
+\cftsetindents{table}{0em}{3.5em}
+
+% Modified by Richard D. Redner on February 1, 2016.
+% Uncomment \pdffalse if your are using plain LaTeX.
+\usepackage{ifpdf} %\pdffalse
+
+% At some point in time you will want to verify
+% that the margins are correct. They should be
+% 1 inch all the way around.
+% Uncomment the \testboxtrue which appears immediately after \begin{document} 
+% and the template will generate a test page.
+%
+\newif\iftestbox
+
+\RequirePackage{TUthesis}
+
+\includeonly{chapter1/Chapter1.sample,
+              chapter2/Chapter2.sample,
+              appendix/Appendices.sample}
+
+\begin{document}
+
+\testboxfalse 
+%\testboxtrue
+
+\iftestbox \testboxex \fi
+
+%
+% Enter the information for the title page,
+% signature page and abstract.
+%
+\titleoneline{How to Prepare the Perfect Thesis or Dissertation Document}
+\title{How to Prepare the Perfect\\
+       Thesis or Dissertation Document}  % The title with line breaks for the front pages.
+\author{John Q. Smart}
+\degreename{Master of Science}
+\dept{Computer Science}
+\submityear{2013}
+
+%
+% If there is a co-advisor, use \coadvisortrue
+% otherwise use \coadvisorfalse
+%
+\coadvisorfalse  %\coadvisortrue
+
+%
+% The number of members on the committee
+% including the chairperson or the co-advisors
+%
+\committeesize=6
+
+\advisor{I. M. Brilliant}    % name of chairperson or co-advisor
+\secondmember{Second Member} % name of second member or co-advisor
+\thirdmember{Third Member}   % name of third member
+\fourthmember{Fourth Member} % as needed
+\fifthmember{Fifth Member}   % as needed
+\sixthmember{Sixth Member}   % as needed
+
+\numofpages{92}                    % number of pages in the document
+\numofchapters=6                   % number of chapters in the document
+\lastchapter{Conclusions}	  % the title of the last numbered chapter
+\numofabstractwords{29}            % number of words in the abstract
+
+%
+% If this is a thesis use \thesistrue
+% and if this is a dissertation use \thesisfalse
+%
+\thesistrue  %\thesisfalse
+
+% The template is set up for a copyright page along with a figures
+% page and a tables page. If one of these is missing, change
+%
+%      \copyrightrue to  \copyrighfalse
+%      \tablestrue   to  \tablesfalse
+%      \figurestrue  to  \figuresfalse
+%
+% respectively.
+
+\copyrighttrue     %\copyrightfalse
+\figurespagetrue   %\figurespagefalse
+\tablespagetrue    %\tablespagefalse
+
+
+\beforeabstract    % generates the pages that come before the abstract
+\abstractp         % generates initial content of the abstract
+
+%
+% Place the text of the abstract here
+%
+In order to prepare a perfect thesis or dissertation, we do hereby
+follow these illustrious instructions to the
+letter. Continuing on the path that Dr. Redner started, I am maintaining this template and adding some tricks in order to help future student complete their thesis/dissertation in a quick and organized manner. Be sure to follow all of TU's thesis/dissertation guidelines while using this template.
+
+\acknowledgementsp
+%
+% Place the text of your acknowledgements page here
+%
+I would like to thank everyone who has made this thesis template
+possible.  Thanks and more thanks.  In fact, let me give thanks all
+over the place.
+
+\afteracknowledgementsp
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Main Body of Document
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\include{chapter1/Chapter1.sample}
+\include{chapter2/Chapter2.sample}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% BIBLIOGRAPHY
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\addtocontents{toc}{\protect{\hfill \ }}
+\addcontentsline{toc}{section}{\contentsadj NOMENCLATURE}
+\bibliographyp
+\bibliography{MyBibliography.sample}
+\bibliographystyle{plain}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% APPENDICES AS NECESSARY
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\appendixpages       % prepare for the generation of the appendices
+\include{appendix/Appendices.sample}
+\end{document}

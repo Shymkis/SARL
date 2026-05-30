@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "SARL: Surrogate-Augmented Reinforcement Learning"
+message: "If you use this software, please cite the dissertation."
+type: software
+authors:
+  - given-names: Joe
+    family-names: Shymanski
+    affiliation: The University of Tulsa
+license: MIT
+preferred-citation:
+  type: thesis
+  title: "Surrogate-Augmented Reinforcement Learning: Controllable Predictability for Robust and Aligned Agents"
+  authors:
+    - given-names: Joe
+      family-names: Shymanski
+  year: 2026
+  thesis-type: "Ph.D. dissertation"
+  institution:
+    name: "The University of Tulsa"

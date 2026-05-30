@@ -1,0 +1,28 @@
+# Chapter 4: Surrogate Benchmarking — AGW configuration (RLC paper)
+environment:
+  grid_size: 10
+  obstacle_probability: 0.15
+  max_steps_per_episode: 100
+
+training:
+  n_episodes: 1000       # Previously 500; increased for convergence at intermediate lambda
+  surrogate_update_freq: 10
+  surrogate_window: 500
+
+evaluation:
+  n_trials: 5
+  n_episodes_per_trial: 100
+  refit_freq: 10
+
+# Full standard grid + fine-grained transition zone
+lambda_values: [-1.0, -0.75, -0.5, -0.3, -0.25, -0.1, 0.0, 0.1, 0.25, 0.3, 0.5, 0.75, 1.0]
+
+# 6 surrogate families
+surrogate_keys: ["dt_d2", "dt_d4", "dt_d8", "rf_t10_d4", "lr", "bc"]
+
+# Multi-seed for publication quality (previously only seed=42)
+seeds: [0, 1, 2]
+
+# Intermediate lambda priority subset (Phase 1 Day 1 target)
+intermediate_lambda_values: [-0.5, -0.25, 0.0, 0.25, 0.5]
+intermediate_surrogate_keys: ["dt_d2", "dt_d4"]  # Priority for multi-seed

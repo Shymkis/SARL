@@ -1,0 +1,165 @@
+% beamerthemetulsa_modern.sty
+% Modernized 16:9 U Tulsa beamer theme for AAMAS 2026 talks.
+% Use with: \documentclass[aspectratio=169]{beamer}
+%           \usetheme{tulsa_modern}
+% Requires: pdfLaTeX, tikz, xcolor, graphicx, helvet, calc.
+% Optional commands set in your slides.tex preamble:
+%   \talkshorttitle{...}  -- short title shown in footer left
+%   \talkvenue{...}       -- venue/date shown in footer center
+
+\mode<presentation>
+
+\RequirePackage{tikz}
+\usetikzlibrary{positioning,calc,fadings,shadings}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{helvet}
+\RequirePackage{calc}
+
+% Sans-serif body; math stays in default (Latin Modern) for readability
+\renewcommand{\familydefault}{\sfdefault}
+
+\setbeamertemplate{navigation symbols}{}
+
+%% -------- Color palette --------
+\definecolor{tulsablue}{RGB}{0,75,140}      % TU Blue (deep)
+\definecolor{tulsagold}{RGB}{211,191,133}    % Old Gold
+\definecolor{tulsaslate}{RGB}{66,90,112}     % TU Slate (body text)
+\definecolor{tulsaaccent}{RGB}{30,121,206}   % Brighter accent blue
+\definecolor{tulsabg}{RGB}{252,252,253}      % Off-white body
+\definecolor{tulsasoftgold}{RGB}{249,244,231}% Faint gold (title bg)
+\definecolor{tulsamuted}{RGB}{140,150,165}   % Muted grey (footer)
+
+%% -------- Element colors --------
+\setbeamercolor{background canvas}{bg=tulsabg}
+\setbeamercolor{normal text}{fg=tulsaslate}
+\setbeamercolor{frametitle}{fg=tulsablue, bg=tulsabg}
+\setbeamercolor{title}{fg=tulsablue}
+\setbeamercolor{subtitle}{fg=tulsaaccent}
+\setbeamercolor{author}{fg=tulsaslate}
+\setbeamercolor{institute}{fg=tulsaslate}
+\setbeamercolor{date}{fg=tulsaslate}
+\setbeamercolor{itemize item}{fg=tulsaaccent}
+\setbeamercolor{itemize subitem}{fg=tulsaaccent}
+\setbeamercolor{itemize subsubitem}{fg=tulsaaccent}
+\setbeamercolor{enumerate item}{fg=tulsaaccent}
+\setbeamercolor{section in toc}{fg=tulsablue}
+\setbeamercolor{block title}{fg=white, bg=tulsablue}
+\setbeamercolor{block body}{fg=tulsaslate, bg=tulsabg!94!tulsablue}
+\setbeamercolor{block title alerted}{fg=white, bg=tulsaaccent}
+\setbeamercolor{block body alerted}{fg=tulsaslate, bg=tulsabg!95!tulsaaccent}
+\setbeamercolor{alerted text}{fg=tulsaaccent}
+\setbeamercolor{caption name}{fg=tulsablue}
+
+%% -------- Fonts --------
+\setbeamerfont{title}{size=\huge, series=\bfseries}
+\setbeamerfont{subtitle}{size=\large, series=\mdseries, shape=\itshape}
+\setbeamerfont{frametitle}{size=\Large, series=\bfseries}
+\setbeamerfont{framesubtitle}{size=\small, shape=\itshape}
+\setbeamerfont{author}{size=\normalsize}
+\setbeamerfont{institute}{size=\small, shape=\itshape}
+\setbeamerfont{date}{size=\small}
+\setbeamerfont{footline}{size=\tiny}
+
+%% -------- Talk metadata (defaults; override in slides.tex) --------
+\providecommand{\@talkshorttitle}{}
+\providecommand{\@talkvenue}{AAMAS 2026 \textperiodcentered{} Paphos, Cyprus}
+\newcommand{\talkshorttitle}[1]{\renewcommand{\@talkshorttitle}{#1}}
+\newcommand{\talkvenue}[1]{\renewcommand{\@talkvenue}{#1}}
+
+%% -------- Margins --------
+\setbeamersize{text margin left=0.7cm, text margin right=0.7cm}
+
+%% -------- Itemize markers --------
+\setbeamertemplate{itemize item}{\raisebox{0.15ex}{\small$\blacktriangleright$}}
+\setbeamertemplate{itemize subitem}{\raisebox{0.1ex}{\scriptsize$\blacktriangleright$}}
+\setbeamertemplate{itemize subsubitem}{\textbullet}
+
+%% -------- Blocks: clean, no problematic conditionals --------
+\setbeamertemplate{blocks}[default]
+\setbeamertemplate{block begin}{%
+  \par\vskip\medskipamount%
+  \begin{beamercolorbox}[colsep*=.75ex,sep=0.4ex]{block title}%
+    \usebeamerfont*{block title}\insertblocktitle%
+  \end{beamercolorbox}%
+  \nointerlineskip\vskip-0.4pt%
+  \begin{beamercolorbox}[colsep*=.75ex,sep=0.7ex,vmode]{block body}%
+    \usebeamerfont{block body}%
+}
+\setbeamertemplate{block end}{%
+  \end{beamercolorbox}\vskip\smallskipamount%
+}
+
+%% -------- Title page: anchor from top-left so content cannot overflow bottom --------
+\defbeamertemplate*{title page}{tulsa_modern}[1][]{%
+  \begin{tikzpicture}[remember picture, overlay]
+    % Clean background (no gradient wash)
+    \fill[tulsabg] (current page.south west) rectangle (current page.north east);
+    % Top accent bars: TU Blue with thin Old Gold underline
+    \fill[tulsablue] (current page.north west) rectangle ([yshift=-0.18cm]current page.north east);
+    \fill[tulsagold] ([yshift=-0.18cm]current page.north west) rectangle ([yshift=-0.24cm]current page.north east);
+    % Title block: anchor at top-left, fixed inset, generous text width
+    \node[anchor=north west, text width=\dimexpr\paperwidth-2.4cm\relax, inner sep=0pt, align=left]
+      at ([xshift=1.1cm, yshift=-1.7cm]current page.north west) {%
+        {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}%
+        \ifx\insertsubtitle\@empty\else%
+          \vspace{0.3cm}{\usebeamerfont{subtitle}\usebeamercolor[fg]{subtitle}\insertsubtitle\par}%
+        \fi%
+        \vspace{0.55cm}{\usebeamerfont{author}\usebeamercolor[fg]{author}\insertauthor\par}%
+        \vspace{0.15cm}{\usebeamerfont{institute}\usebeamercolor[fg]{institute}\insertinstitute\par}%
+        \vspace{0.25cm}{\usebeamerfont{date}\usebeamercolor[fg]{date}\insertdate\par}%
+      };
+    % TU logo bottom-right
+    \node[anchor=south east, inner sep=0pt]
+      at ([xshift=-0.55cm, yshift=0.55cm]current page.south east) {%
+        \includegraphics[height=1cm]{logo.png}%
+      };
+  \end{tikzpicture}%
+}
+
+%% -------- Frame title: slim header with logo + title + gold underline --------
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip%
+  \begin{beamercolorbox}[wd=\paperwidth,leftskip=0.5cm,rightskip=0.5cm,ht=0.95cm,dp=0.15cm]{frametitle}%
+    \vbox to 0.95cm{%
+      \vss%
+      \hbox{%
+        \raisebox{-0.12cm}{\includegraphics[height=0.5cm]{logo.png}}%
+        \hspace{0.25cm}%
+        \begin{minipage}[c]{\dimexpr\paperwidth-2.6cm\relax}%
+          \raggedright\usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\insertframetitle%
+        \end{minipage}%
+      }%
+      \vskip3pt%
+      {\color{tulsagold}\hrule height 0.6pt}%
+      \vskip1pt%
+    }%
+  \end{beamercolorbox}%
+}
+
+%% -------- Footline: three-column thin line --------
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.33\paperwidth, ht=0.42cm, dp=0.1cm, leftskip=0.55cm]{}%
+      \usebeamerfont{footline}\textcolor{tulsamuted}{\@talkshorttitle}%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.34\paperwidth, ht=0.42cm, dp=0.1cm, center]{}%
+      \usebeamerfont{footline}\textcolor{tulsamuted}{\@talkvenue}%
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.33\paperwidth, ht=0.42cm, dp=0.1cm, rightskip=0.55cm]{}%
+      \hfill\usebeamerfont{footline}\textcolor{tulsamuted}{\insertframenumber\,/\,\inserttotalframenumber}%
+    \end{beamercolorbox}%
+  }%
+  \vspace{0.05cm}%
+}
+
+\setbeamertemplate{headline}{}
+
+%% -------- Inline emphasis helpers --------
+\providecommand{\emphblue}[1]{{\bfseries\color{tulsablue}#1}}
+\providecommand{\emphaccent}[1]{{\bfseries\color{tulsaaccent}#1}}
+\providecommand{\emphgold}[1]{{\bfseries\color{tulsagold!70!black}#1}}
+\providecommand{\emphslate}[1]{{\bfseries\color{tulsaslate}#1}}
+
+\mode<all>

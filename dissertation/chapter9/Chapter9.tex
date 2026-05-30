@@ -1,0 +1,280 @@
+\TUchapter{Conclusions}
+\label{ch:conclusion}
+
+This dissertation studied \textit{controllable policy modelability} in reinforcement learning: how and when an agent should be predictable (to enable coordination, oversight, and interpretability) versus strategically opaque (to resist modeling and exploitation). Rather than treating transparency as universally desirable and deception as inherently adversarial, the central claim advanced here is that modelability is a \textit{design variable} whose appropriate level depends on context, roles, and incentives.
+
+\TUsection{Summary of Contributions}
+\label{sec:contrib_summary}
+
+\TUsubsection{The SARL Framework (Chapters~\ref{ch:sad_rl}--\ref{ch:core_results})}
+This dissertation introduced Surrogate-Augmented Reinforcement Learning (SARL), a unified framework for controlling policy modelability. The framework evolved from SAD-RL (deception-only) to a bidirectional formulation with a signed alignment parameter $\lambda \in [-1,1]$ controlling both the direction and strength of surrogate influence: SAD-RL for $\lambda<0$, SAT-RL for $\lambda>0$, and conventional RL for $\lambda=0$. A smoothed variant supports gradient-based optimization of $\lambda$. The framework is algorithm-agnostic (demonstrated with DQN and PPO) and domain-agnostic (demonstrated across seven environments).
+
+\TUsubsection{Adaptive Evaluation and Robustness (Chapters~\ref{ch:core_results}--\ref{ch:adaptive_modeling})}
+A key finding is that training-time predictability metrics alone are insufficient for assessing downstream vulnerability. Under adaptive adversary evaluation, task success becomes a function of co-adaptive dynamics between the agent and the observer. On the Adversarial Grid World ($10 \times 10$) under the matched-obstacle protocol at $p_{\text{obs}} = 0.50$, SAD-RL at $\lambda = -0.25$ achieves $74.0\%$ goal rate, outperforming RARL ($64.7\%$) and MORL entropy scalarization ($68.0\%$) on the same grid. Curriculum training resolves the SAT-RL collapse artifact, and randomized-surrogate training produces promising evidence of zero-shot adversarial robustness from single-agent training alone.
+
+\TUsubsection{Surrogate Family Analysis (Chapter~\ref{ch:benchmarking})}
+Systematic cross-surrogate comparison across six surrogate families reveals that observer capacity is the primary determinant of alignment feasibility. The capacity ordering inverts between SAD and SAT: weak surrogates for deception, strong surrogates for transparency. Cross-surrogate robustness is a property of the trained policy, not the test adversary.
+
+\TUsubsection{Cross-Domain Extension (Chapter~\ref{ch:domain_generalization})}
+SARL extends across seven domains spanning discrete navigation, continuous pursuit-evasion, matrix games, card games, and context-switching environments. The Continuous FoFGN environment demonstrates that the SAD/SAT asymmetry observed in discrete domains vanishes in continuous action spaces with curriculum training. Task-predictability entanglement is identified as the key structural property governing effect magnitude across domains.
+
+\TUsubsection{Governance of Strategic Opacity (Chapter~\ref{ch:governance})}
+Finally, this dissertation argued that controllable opacity is normatively powerful precisely because it is dual-use. The ability to tune modelability can improve robustness in adversarial settings and stabilize coordination under mixed incentives, but it can also enable evasion, manipulation, or reduced accountability if deployed without constraints. To address this, the dissertation proposed governance-oriented mechanisms (including auditable alignment parameters, role-conditioned authorization, and institutional controls such as modelability budgets and runtime oversight) to ensure that strategic opacity is used only when contextually appropriate and accountable.
+
+\TUsection{Overall Conclusions}
+\label{sec:overall_conclusions}
+
+Taken together, the results support five overarching conclusions.
+
+\begin{enumerate}
+    \item \textbf{SAD-RL can induce strategic opacity without sacrificing competence.}
+    Penalizing surrogate fidelity during training can reliably produce agents that are both performant and deceptive, with deception arising as structured resistance to modeling rather than mere randomness.
+    \item \textbf{Deception and transparency are complementary extremes of the same design space.}
+    A single signed alignment parameter $\lambda$ unifies SAD-RL and SAT-RL, enabling continuous control over policy modelability and supporting principled navigation of predictability--robustness trade-offs.
+    \item \textbf{Robustness under adaptive pressure is non-monotonic.}
+    Across all domains and experimental conditions in this dissertation, the relationship between alignment strength and adaptive robustness is consistently non-monotonic: both extreme deception and extreme transparency degrade performance relative to intermediate values. However, the \textit{location} of the optimal $\lambda$ varies. In the AGW matched-obstacle adaptive evaluation, the peak is at $\lambda = -0.25$ (mild SAD). In the cross-surrogate analysis (Chapter~\ref{ch:benchmarking}), the peak is at $\lambda = +0.25$ for most surrogates. In Leduc Hold'em at 5-seed rigor, the peak sits at $\lambda = +0.50$ ($0.942 \pm 0.116$), essentially tied with $\lambda = +0.25$ and within combined seed variance of the neutral baseline ($0.924 \pm 0.101$). The effect \textit{size} also varies: from 1--6\% above neutral in Chapter~\ref{ch:benchmarking} to 7\% in the matched MORL comparison. These variations reflect domain-specific interactions between task structure, surrogate capacity, and adversary strength. The consistent finding is the \textit{shape} of the curve (intermediate values outperform extremes), not a universal optimal $\lambda$ value; Figure~\ref{fig:ch9:golden_cross_domain} makes this shape-vs-location distinction visually explicit by overlaying three structurally different domains on a single baseline-normalized axis.
+    \item \textbf{SARL produces qualitatively distinct robustness.}
+    On the Adversarial Grid World ($10 \times 10$) under matched conditions at $p_{\text{obs}} = 0.50$, SAD-RL at $\lambda = -0.25$ achieves $74.0\%$ goal rate on AGW, outperforming both RARL ($64.7\%$ on AGW) and MORL entropy scalarization ($68.0\%$ on AGW at $w = +0.75$). These three methods produce robustness through fundamentally different mechanisms: SARL reduces learnable regularity, RARL hardens against physical perturbation, and MORL minimizes per-state entropy. The comparison establishes that surrogate-mediated pressure occupies a distinct and empirically advantageous niche on this domain, with cross-domain extensions (Sharks and Minnows, Leduc Hold'em, Continuous FoFGN) discussed above and consolidated in Table~\ref{tab:ch9:cross_domain_summary}.
+    \item \textbf{Reduced modelability from SARL transfers across adversaries the agent never saw.}
+    Randomized-surrogate SAD-RL agents trained in a static grid world with no adversary present achieve higher mean goal rate against fresh adaptive adversaries at evaluation than both vanilla and matched fixed-surrogate controls (Chapter~\ref{ch:adaptive_modeling}, Section~\ref{sec:ch5:zero_shot}). The direction of the mean-goal-rate gap is consistent across two independent SAD cells and is most pronounced when the training surrogate is \emph{randomized} across families (DT depths, RF, LR, BC) rather than fixed. Seed-standard-deviation bands partially overlap between the rand-surr SAD cells and the vanilla cell, so we frame this as promising directional evidence, not a significance-level finding; a larger-seed replication is the natural follow-up. The pattern is consistent with SARL shaping the learned policy toward reduced learnable regularity rather than a response tuned to one specific adversary.
+    \item \textbf{Modelability should be governed, not maximized or minimized.}
+    Because controllable opacity is dual-use, its deployment should be bounded by role- and context-sensitive constraints, supported by auditability, and integrated into institutional oversight mechanisms.
+\end{enumerate}
+
+Table~\ref{tab:ch9:cross_domain_summary} consolidates the quantitative evidence for the non-monotonic robustness claim across all seven domains studied in this dissertation, with pointers to the source table in each chapter for auditability.
+
+\begin{table}[ht]
+    \centering
+    \caption{Cross-domain summary of SARL performance under adaptive adversary evaluation. Each row reports the best-performing intermediate~$\lambda$ for that domain, the SARL result at that~$\lambda$, the vanilla ($\lambda = 0$) baseline, and the strongest non-SARL baseline when one is reported in the source chapter. ``Gap'' is the signed percentage-point difference between SARL and the strongest comparison baseline available for that row: the best non-SARL baseline (MORL) when one is reported, as for AGW $10 \times 10$ (gap vs.\ MORL $w = +0.75$) and SaM (gap vs.\ MORL $w = -0.50$); the DEAM baseline for Continuous FoFGN (where DEAM is the domain-specialized deception baseline and vanilla within-framework already achieves $86.5\%$); and vanilla for Leduc Hold'em, RPS, and Kuhn Poker, where no dedicated non-SARL baseline is reported. The AGW $25 \times 25$ row reports degradation ($\Delta$ in percentage points from matched-training to adaptive evaluation), not absolute goal rate: smaller drop is better and Gap is the reduction in drop relative to vanilla. The Continuous FoFGN row ($\dagger$) reports training goal rate at matched $200$k env-step compute, not adaptive evaluation. RPS and Kuhn Poker are marked as null or entangled results: SARL produces no meaningful separation from vanilla because the task-predictability relationship is structurally entangled in these domains. All SARL numbers are from the intermediate~$\lambda$ with the strongest result under adaptive evaluation; extreme~$|\lambda|$ values are reported in the source chapters for completeness but are not the operating point recommended here (see Section~\ref{sec:practitioner_guide}).}
+    \label{tab:ch9:cross_domain_summary}
+    \scriptsize
+    \begin{tabular}{l c r r l r c l}
+    \hline
+    Domain & Best $\lambda$ & SARL & Vanilla & Best non-SARL baseline & Gap & Seeds & Source \\
+    \hline
+    AGW $10 \times 10$          & $-0.25$ & $74.0\%$    & $66.7\%$    & MORL $w=+0.75$: $68.0\%$ & $+6.0$  & $3$ & Tbl.~\ref{tab:ch4:sarl_morl_matched} \\
+    AGW $25 \times 25$          & $+0.50$ & $-16.0$~pp  & $-23.9$~pp  & ---                      & $+7.9$  & $5$ & Tbl.~\ref{tab:ch4:scalability_25x25} \\
+    Sharks and Minnows          & $+0.25$ & $65.5\%$    & $54.1\%$    & MORL $w=-0.50$: $59.4\%$ & $+6.1$  & $5$ & Tbl.~\ref{tab:ch4:sam_adaptive_eval} \\
+    Leduc Hold'em               & $+0.50$ & $94.2\%$    & $92.4\%$    & ---                      & $+1.8$  & $5$ & Tbl.~\ref{tab:ch7:leduc_adaptive} \\
+    Continuous FoFGN$^\dagger$ & $-0.50$ & $81.5\%$    & $86.5\%$    & DEAM: $57.0\%$           & $+24.5$ & $3$ & Tbl.~\ref{tab:ch7:deam_comparison} \\
+    RPS (null)                  & ---     & $95.7\%$    & $95.7\%$    & ---                      & $0.0$   & $3$ & Tbl.~\ref{tab:ch7:rps_results} \\
+    Kuhn Poker (entangled)      & $-0.25$ & $62.8\%$    & $55.6\%$    & ---                      & $+7.2$  & $5$ & Tbl.~\ref{tab:ch7:kuhn_adaptive} \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[htp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{chapter9/images/golden_cross_domain.png}
+    \caption{Non-monotonic adaptive robustness across three domains, with each domain's vanilla baseline subtracted so the baselines align at zero and the shape of the $\lambda$-dependence is visible despite very different absolute levels. Blue circles: Adversarial Grid World ($10 \times 10$, fixed-$\lambda$ SARL, DT-d4 adaptive adversary at out-of-distribution stress density $p_{\text{obs}} = 0.50$, three seeds; vanilla = $66.7\%$; source Table~\ref{tab:ch4:sarl_morl_matched}). Green squares: Sharks and Minnows (randomized-surrogate curriculum, frozen-policy eval against the adaptive shark adversary, five seeds for intermediate cells; vanilla = $54.1\%$; source Table~\ref{tab:ch4:sam_adaptive_eval}). Red triangles: Leduc Hold'em (raise-happy adaptive opponent, five seeds; vanilla = $92.4\%$; source Table~\ref{tab:ch7:leduc_adaptive}). Shaded bands are $\pm 1$ seed standard deviation for SaM and Leduc, where per-seed replicates are readily available; AGW is plotted as point estimates only, with the three-seed bootstrap confidence intervals reported in Chapter~\ref{ch:core_results} (Table~\ref{tab:ch4:sarl_morl_matched}) rather than duplicated here. Each domain has an interior advantage relative to its own vanilla baseline and a two-sided degradation at $|\lambda| \to 1$, but the \emph{location} and \emph{amplitude} of the interior advantage are domain-specific: AGW peaks at $\lambda = -0.25$ (mild SAD), SaM shows a bidirectional peak at $|\lambda| = 0.25$, and Leduc Hold'em shows a narrower interior advantage near the neutral baseline with a sharp SAT-side drop at $\lambda = +1.0$. The figure is the single cross-domain visual complement to Table~\ref{tab:ch9:cross_domain_summary}.}
+    \label{fig:ch9:golden_cross_domain}
+\end{figure}
+
+Two observations from Table~\ref{tab:ch9:cross_domain_summary} and Figure~\ref{fig:ch9:golden_cross_domain} deserve emphasis. First, intermediate $\lambda$ produces an advantage in every domain where task performance and predictability are not structurally entangled, though the form of the advantage differs by domain. In AGW $10 \times 10$, SaM, and Leduc Hold'em, intermediate $\lambda$ beats vanilla in absolute goal or win rate by $+1.8$ to $+11.4$ percentage points. In AGW $25 \times 25$, intermediate $\lambda$ degrades less under adaptive pressure than vanilla does ($+7.9$ pp smaller drop), even as absolute goal rates converge. In Continuous FoFGN, vanilla within-framework is already strong ($86.5\%$) and the relevant comparison is against the domain-specialized DEAM baseline ($57.0\%$), against which SARL holds a $+24.5$ pp advantage at matched env-step compute. Second, the two structurally constrained rows (RPS's natural equilibrium and Kuhn Poker's task-predictability entanglement) are informative boundary cases rather than evidence against the general finding: RPS collapses to a flat $95.7\%$ on both sides because the Nash equilibrium is already uniform-random, and Kuhn Poker shows only a within-variance $+7.2$~pp uptick at $\lambda = -0.25$ alongside saturated surrogate accuracy ($1.000$ across every cell), because the primary task action in Kuhn is also the primary predictability signal. Together these two rows identify \emph{task-predictability entanglement} as the structural property that governs SARL effect magnitude, which is itself a design insight for practitioners.
+
+The scalability evidence in this dissertation is measured. The non-monotonic \emph{degradation mechanism} replicates cleanly at $25 \times 25$ AGW (vanilla drops $23.9$ percentage points under adaptive pressure while intermediate $\lambda$ drops $16$--$19$ percentage points), and this reduced-degradation benefit is the primary scalability finding the dissertation carries forward. Absolute-rate differences between conditions compress at the larger scale, within five-seed variance of vanilla. A follow-up extended-training experiment at the same scale and obstacle density ($25 \times 25$, $p_{\text{obs}} = 0.50$, $3000$ episodes, three seeds per intermediate cell; Table~\ref{tab:ch4:scalability_25x25_3k}) did not widen the absolute-rate gap: doubling the training budget produced a modest $+3.2$ percentage-point sign-flip for $\lambda = +0.25$ against vanilla that is within combined seed variance, and a cold-start convergence failure for $\lambda = -0.25$ on one of three seeds. The compression of absolute-rate differences is therefore best read as a genuine property of the larger state space rather than an artifact of undersampled training. The continuous-domain results (SaM, Continuous FoFGN) suggest that SARL's value proposition is strongest in environments with rich trajectory spaces where multiple equally-efficient paths exist with different learnability profiles, a property that continuous dynamics provide naturally but discrete grids must scale to achieve. The $50 \times 50$ AGW environment exceeded the vanilla DQN's convergence capacity entirely ($0\%$ goal rate on all cells), establishing an upper bound on the current training infrastructure's reach. Curriculum graduation and deeper networks are the natural remaining remedies, but neither was explored at this scale.
+
+\TUsection{A Practitioner's Guide to SARL}
+\label{sec:practitioner_guide}
+
+The empirical findings across eight chapters suggest a robust decision procedure for practitioners who want to apply SARL to a new problem. This section distills that procedure into a flowchart, a table of recommended hyperparameter defaults, a characterization of which task families are well-matched to the framework, and a catalog of failure modes worth anticipating before a training run.
+
+\TUsubsection{When to use SARL (and when not to)}
+
+The first decision is whether SARL is the right tool at all. The evidence in this dissertation supports a specific positive answer:
+
+\begin{enumerate}
+    \item \textbf{Use SARL when the task has a separable predictability-performance tradeoff.} The mechanism requires that trajectory-level unpredictability and task-level competence can be varied somewhat independently. Navigation domains (AGW, SaM, Discrete FoFGN grid, Continuous FoFGN) all satisfy this: the agent can reach its goal via multiple routes that differ in how learnable they are to a surrogate. Domains where optimal play and optimal deception are structurally entangled (Kuhn Poker's fold/bet decision is both the primary task action \emph{and} the primary predictability signal) produce compressed effects, and the RPS natural equilibrium makes SARL redundant because game-theoretic optimality is already unpredictable.
+    \item \textbf{Use SARL when you expect adversarial modeling pressure at deployment time.} The non-monotonic robustness finding (vanilla drops most, intermediate $|\lambda|$ drops less) only emerges under adaptive adversary evaluation. If your deployment adversary is static or weak, vanilla RL is sufficient and the SARL overhead is not justified.
+    \item \textbf{Use the full bidirectional SARL formulation rather than the SAD-only half.} Chapter~\ref{ch:core_results} shows that the symmetric SAT side is cheap to add, reveals latent transparency effects under adaptive evaluation, and is essential for the Friend-or-Foe architecture (Chapter~\ref{ch:adaptive_modeling}) where context determines the sign of $\lambda$.
+    \item \textbf{Do \emph{not} use SARL as a replacement for RARL or MORL entropy scalarization.} They optimize different things (Section~\ref{sec:ch4:baselines}): RARL hardens against physical perturbation, MORL trades task reward for action-distribution entropy, SARL reduces learnable structure in the policy. A production system facing both physical disturbance and modelability-based exploitation may want all three in combination, not one as a substitute for the others.
+    \item \textbf{Do \emph{not} use $|\lambda| = 1$ in production.} At extreme magnitudes the task-reward weight $(1 - |\lambda|)$ vanishes and the agent optimizes only for modelability. The dissertation reports extreme values as behavioral anchors. Practitioners should always use intermediate $\lambda$ with the specific magnitudes listed in Table~\ref{tab:ch9:sarl_defaults}.
+\end{enumerate}
+
+\TUsubsection{Recommended default configuration}
+
+Across all chapters, a single hyperparameter set was used as the ``default'' unless explicitly varied. These defaults reflect what consistently worked in the results reported above.
+
+\begin{table}[ht]
+    \centering
+    \caption{Recommended SARL hyperparameter defaults, based on the best-performing configurations across AGW, SaM, and the FoFGN environments.}
+    \label{tab:ch9:sarl_defaults}
+    \small
+    \begin{tabular}{p{0.28\textwidth} p{0.22\textwidth} p{0.40\textwidth}}
+    \hline
+    Parameter & Default & Notes \\
+    \hline
+    $\lambda$ (fixed-schedule)        & $-0.25$ or $+0.25$ & Intermediate magnitude; peaks across all primary domains \\
+    $\lambda$ curriculum step         & $0.05$ per graduation & From adaptive gate curriculum (Ch~\ref{ch:adaptive_modeling}) \\
+    Curriculum gate threshold         & $0.70$ win rate & Over a 50-episode rolling window \\
+    Surrogate family                  & DT-d4 & Best all-round; DT-d2 for pure SAD, DT-d8 for pure SAT \\
+    Surrogate refit frequency         & every 10 episodes & On a 500-step rolling window \\
+    Randomized-surrogate sampling     & DT $\times 2$, RF, LR, BC & Biased toward decision trees; see Ch~\ref{ch:benchmarking} \\
+    Training episodes                 & 1000 (discrete), 3000 (continuous) & Extended beyond the 500 used in early runs \\
+    $\varepsilon$-tolerance (continuous) & $0.5$ & For surrogate accuracy on continuous action vectors \\
+    Adaptive-eval obstacle density    & Match training or OOD-stress at $2\times$ & Matched shows the mechanism, OOD shows robustness \\
+    Seeds                             & 3 minimum, 5 preferred & 3 seeds insufficient at larger state spaces \\
+    \hline
+    \end{tabular}
+\end{table}
+
+For the choice of surrogate family at a specific $\lambda$, the capacity ordering from Chapter~\ref{ch:benchmarking} is the most important guide: weak surrogates (DT-d2) preserve SAD at $\lambda \leq -0.5$, deep surrogates (DT-d8) preserve SAT at $\lambda \geq +0.5$, and DT-d4 is the best compromise when a single surrogate must cover the full spectrum. When in doubt, use DT-d4 with the randomized-surrogate curriculum (Chapter~\ref{ch:adaptive_modeling}), which produced the strongest continuous-domain result in this dissertation: SaM SARL at $|\lambda| = 0.25$ achieves $64.2\%$ (SAD) and $65.5\%$ (SAT) under adaptive shark over five seeds, versus vanilla $54.1\%$.
+
+\TUsubsection{Which task families SARL is well-matched to}
+
+The seven environments studied here span a wide range of task structures. Their results cluster into three groups:
+
+\paragraph{Strong match: navigation domains with separable predictability.} AGW ($10 \times 10$), SaM, and the Continuous FoFGN environment all produce large effects because the agent has many trajectories through the state space that differ in learnability without differing in goal-reaching efficiency. AGW produces the cleanest signal: SAD-RL at $\lambda = -0.25$ achieves $74.0\%$ under OOD stress vs.\ vanilla $66.7\%$. SaM produces a symmetric bidirectional peak at five-seed rigor: both $\lambda = -0.25$ and $\lambda = +0.25$ reach $\approx 61\%$ under adaptive-shark evaluation, each $\approx +9$ pp over vanilla and clearly above the best MORL weight. Continuous FoFGN with Dubins dynamics produces the largest absolute effect size in any continuous-action domain.
+
+\paragraph{Moderate match: context-switching and friend-or-foe.} The Leike Friend-or-Foe Box Game produced a null result because its task reward already encodes the correct predictability incentive (Section~\ref{sec:ch7:fof_leike}). The Discrete FoFGN grid and Continuous FoFGN produce moderate effects because the task reward does \emph{not} encode predictability (goals are agent-private), but the Discrete FoFGN grid suffers from the goal-clustering metric confound documented in Section~\ref{sec:ch7:fofgn_results}. The Continuous FoFGN environment is the right place to run the cleanest SARL-vs-classical-deception comparison.
+
+\paragraph{Weak or null match: entangled-decision games.} RPS, Kuhn Poker, and Leduc Hold'em all compress the SARL effect because the primary task action is also the primary predictability signal. In RPS, the Nash equilibrium is already uniform-random, so SARL has nothing left to randomize. In Kuhn Poker, an agent trained toward deception directly pays a task cost to reduce its bet frequency. The results in Chapter~\ref{ch:domain_generalization} show positive but small effects in these domains; a practitioner whose primary task is this kind of entangled-decision game should not expect SARL to produce large improvements.
+
+\TUsubsection{Failure modes to anticipate}
+
+Five failure modes were observed often enough during the experiments to be worth naming explicitly.
+
+\begin{enumerate}
+    \item \textbf{Extreme-$|\lambda|$ collapse.} The formal boundary is $|\lambda| = 1$ where the task-reward weight vanishes entirely, but in practice collapse begins around $|\lambda| \gtrsim 0.8$: the task-reward weight becomes small enough that the policy fails to converge to useful navigation. This is by design of the linear interpolation, but it can surprise practitioners who pick an aggressive $\lambda$. Use intermediate $\lambda$ and, if a stronger alignment signal is needed, reach for curriculum graduation or randomized-surrogate training rather than larger $|\lambda|$.
+    \item \textbf{Curriculum gate-failure seeds.} The adaptive-gate curriculum advances $|\lambda|$ only when the rolling goal rate exceeds the gate threshold. Some seeds fail to cross the threshold and plateau at $\lambda = 0$, producing a vanilla policy despite nominally targeting an alignment. The SaM $\lambda = +0.25$ seed-$1$ failure documented in Section~\ref{sec:ch4:sam_full_spectrum} is an example. Mitigation: train more seeds ($5$+ minimum), or reduce the gate threshold at the cost of slower graduation.
+    \item \textbf{Large state-space + high obstacle density collapse.} The AGW $50 \times 50$ experiment at $p_{\text{obs}} = 0.5$ produced $0\%$ goal rate on every cell, including vanilla. This is a vanilla-DQN exploration failure, not a SARL failure, but it bounds the operational range in which any of the methods in this dissertation can train successfully. Mitigation: use curriculum learning, start from a lower-density warmup, or use a deeper network.
+    \item \textbf{Goal-clustering in multi-goal environments.} When candidate goals are spatially clustered (as in the Discrete FoFGN v3 layout), the entity-BFS-distance deception metric becomes confounded with path length, and both classical deceptive planners and SARL-learned policies can produce counter-intuitive results relative to a non-deceptive baseline. Always report prediction accuracy alongside entity distance when the goals are not well-separated.
+    \item \textbf{Absolute-advantage narrowing at larger scales.} At $25 \times 25$, the non-monotonic degradation mechanism still holds (vanilla drops most under adaptive adversary), but the absolute-performance margin between vanilla and the best intermediate $\lambda$ narrows within seed variance. Doubling the training budget to $3000$ episodes does not reopen the gap (Section~\ref{sec:ch4:scalability}, Table~\ref{tab:ch4:scalability_25x25_3k}). The continuous-domain results (SaM, Continuous FoFGN with curriculum + randomized-surrogate training in Chapter~\ref{ch:adaptive_modeling}) are the preferred deployment context when a meaningful absolute-advantage margin is required.
+\end{enumerate}
+
+\TUsubsection{Expected compute cost}
+
+A complete single-environment SARL study at the level of rigor used in Chapter~\ref{ch:core_results} requires approximately: $3$--$5$ seeds $\times$ $7$--$9$ $\lambda$ values $\times$ $1000$--$3000$ training episodes $\times$ $200$--$1000$ environment steps per episode, followed by $200$ evaluation episodes per cell against the adaptive adversary. On a typical CPU this is approximately $10$--$30$ hours of wall time per environment for training plus $2$--$6$ hours for evaluation. GPU acceleration helps only for workloads with larger networks (DEAM's per-goal Q-functions, deep behavioral-cloning surrogates). For small-MLP policies like the ones used throughout this dissertation, the host-device transfer overhead can exceed the compute speedup, and a well-utilized CPU is often competitive with mid-range CUDA hardware. Parallel execution across multiple nodes with a per-cell skip-if-exists protocol cuts total wall-time roughly linearly with the number of nodes, at the cost of an additional synchronization step between runs.
+
+\FloatBarrier
+\TUsection{Limitations}
+\label{sec:limitations}
+
+Several limitations constrain the scope of the conclusions drawn in this dissertation.
+
+\textbf{Scope of per-domain evaluation depth.} The evaluation portfolio spans seven domains (AGW, SaM, RPS, Kuhn Poker, Leduc Hold'em, Discrete FoFGN, and Continuous FoFGN), and each headline claim in this dissertation is supported by results from more than one of them. AGW carries the deepest single-domain analysis because it was the primary development domain: cross-surrogate analysis, matched-baseline comparisons against RARL and MORL, curriculum graduation, and the full adaptive-adversary protocol all originate there and are reported at three- or five-seed rigor. SaM then extends the non-monotonic robustness finding to a continuous-action domain under the same randomized-surrogate curriculum protocol, with five-seed adaptive-shark evaluation: SARL at $\lambda = \pm 0.25$ reaches $64.2\%$ and $65.5\%$ vs. vanilla PPO at $54.1\%$, a symmetric $+10$--$11$ percentage-point bidirectional advantage that is the clearest continuous-action realization of the core finding. The card games extend the mechanism to game-theoretic settings under five-seed adaptive evaluation (Tables~\ref{tab:ch7:kuhn_adaptive} and~\ref{tab:ch7:leduc_adaptive}), and the Continuous FoFGN environment (developed late in the research program) extends to context-switching with curriculum + goal-recognizer training across the full $\lambda$ spectrum. The claims in this dissertation are therefore replicated across multiple structurally distinct domains rather than being tied to any single environment. Opportunities for further depth (e.g., full cross-surrogate analysis on SaM and on the Continuous FoFGN at comparable rigor to the AGW analysis of Chapter~\ref{ch:benchmarking}) are flagged as follow-up work rather than conditions on the current results.
+
+\textbf{Scalability of the grid-world findings.} Section~\ref{sec:ch4:scalability} replicates the full $\lambda$-spectrum experiment on a $25 \times 25$ AGW with $p_{\text{obs}} = 0.5$, a $6.25\times$ larger state space than the primary $10 \times 10$ configuration, using five seeds per cell. The non-monotonic degradation pattern replicates cleanly: the vanilla $\lambda = 0$ agent suffers the largest absolute drop under the adaptive adversary ($-23.9$ percentage points), while intermediate $|\lambda|$ agents degrade less ($\lambda = +0.50$: $-16.0$ pp, the smallest drop; $\lambda = -0.25$: $-18.7$ pp; $\lambda = +0.25$: $-19.4$ pp with the tightest seed variance of any cell at $\pm 1.5$ pp eval std). Absolute eval-performance differences between conditions are tighter at the larger scale: vanilla ($53.7\%$) narrowly edges $\lambda = +0.25$ ($51.8\%$) and $\lambda = -0.25$ ($49.5\%$) in absolute terms, and the gap is within combined five-seed standard errors. The scalability evidence therefore supports the non-monotonic degradation mechanism as the primary claim, with absolute-rate advantages over vanilla treated as more seed-sensitive at this grid size. The $|\lambda| = 0.5$ setting additionally becomes unstable at $25 \times 25$ with $p_{\text{obs}} = 0.5$, with a bimodal seed distribution: some seeds cross the training cliff ($39$--$77\%$) while others collapse ($\leq 7\%$). This is a concrete failure mode suggesting curriculum graduation (Chapter~\ref{ch:adaptive_modeling}) or extended training would be required for reliable convergence at this scale.
+
+\textbf{Surrogate capacity.} All experiments use shallow surrogate families (decision trees up to depth 8, random forests with 10 estimators, logistic regression, and small behavioral cloning networks). These are intentionally capacity-limited to represent resource-constrained adversaries. Stronger surrogate families (deep neural networks, transformer-based imitators, or foundation model predictors) may alter the capacity-alignment interaction and potentially narrow the intermediate-$\lambda$ optimality window.
+
+\textbf{Evaluation seeds.} Evaluation episodes across all experiments use a fixed set of evaluation seeds. Trial-to-trial variation therefore captures policy stochasticity but not environment stochasticity beyond the initial seed selection. This is standard practice but limits the strength of statistical claims.
+
+\textbf{Friend-or-Foe inference.} The Leike FoF experiment demonstrates that SARL is redundant when the task reward already encodes the correct predictability incentive. The Discrete FoFGN grid addresses this limitation by decoupling task and predictability objectives, but full Bayesian partner-type inference under uncertain and non-stationary conditions was not achieved in the current work. Reliable automatic classification of partner intent from behavioral observation remains an open challenge.
+
+\textbf{Curriculum $\lambda$.} The fixed-schedule curriculum produced negative results due to policy entrenchment during the warmup phase. The adaptive gate-based curriculum is a promising alternative but was not exhaustively optimized. The gate threshold, patience, and step size are manually selected hyperparameters whose interaction with surrogate capacity and obstacle density was not systematically explored.
+
+\TUsection{Future Work}
+\label{sec:future_work}
+
+Future work suggested by this dissertation falls into methodological, empirical, theoretical, and governance-oriented directions.
+
+\TUsubsection{Surrogate Family Analysis and Behavioral Diversity}
+\label{subsec:future_surrogates}
+
+A central open question is how surrogate \textit{family} and \textit{capacity} shape the behaviors induced by surrogate-augmented objectives. Preliminary evidence suggests that different surrogate classes (e.g., shallow trees, ensembles, linear models, kernel methods, compact neural predictors, and explanation-derived surrogates) can engender qualitatively distinct deception and transparency behaviors, with substantial variance in both task effectiveness and resistance to adaptive exploitation. A systematic evaluation program should:
+
+\begin{itemize}
+    \item compare surrogate families across matched capacity and data ranges,
+    \item characterize behavior induced by each surrogate class (e.g., via trajectory archetypes, policy compressibility, and critical-decision predictability);
+    \item measure robustness to adaptive observers with varying retraining schedules and memory windows; and
+    \item identify ``best practice'' surrogate families for specific deployment contexts.
+\end{itemize}
+
+Such evaluation would clarify whether SARL effects transfer broadly beyond the specific surrogates used in this dissertation and would establish guidance for practitioners selecting surrogate observers in real systems.
+
+\TUsubsection{Dynamic Context Switching and Role-Conditioned Modelability}
+\label{subsec:future_switching}
+
+A second major direction is \textit{dynamic regulation} of modelability at runtime. Many realistic deployments are mixed-motive and time-varying: an agent may need to be interpretable to teammates or auditors while remaining strategically opaque to adversaries, and the appropriate posture may shift as interaction partners change. Future work should expand dynamic context switching mechanisms that allow agents to modulate $\lambda$ (or switch among modelability profiles) based on environmental and social cues, including:
+
+\begin{itemize}
+    \item friend-or-foe recognition and online estimation of opponent modeling capability;
+    \item task-conditioned modelability profiles (e.g., transparency during handoffs, opacity during contested phases);
+    \item safe switching rules that avoid destabilizing behavior during transitions; and
+    \item evaluation across diverse domains with different coordination structures, observability assumptions, and interaction topologies;
+    \item Bayesian partner-type inference (replacing the current heuristic) with updates over a parameterized hypothesis space or learned binary classifier over interaction histories; and
+    \item episode-level vs.\ step-level $\lambda$ scheduling, which may reduce computational cost and more cleanly separate inference from within-episode execution.
+\end{itemize}
+
+The FoFGN architecture developed in Chapter~\ref{ch:domain_generalization} provides a foundation for this work. Porting the FoFGN environment to continuous multi-agent settings (e.g., PettingZoo pursuit, multi-particle environments) with PPO, DDPG, or TD3 agents would test whether the friend-or-foe dynamics transfer to richer action spaces and longer horizons. A dedicated cooperative environment where SAT-RL clearly outperforms SAD-RL (e.g., Hanabi~\cite{bard2019hanabi}) would also complement the existing adversarial-focused evaluation and demonstrate the full bidirectionality of the SARL framework.
+
+\TUsubsection{Adaptive and Meta-Learned Alignment Scheduling}
+\label{subsec:future_lambda}
+
+While this dissertation treated $\lambda$ primarily as a user-chosen parameter, an important next step is learning $\lambda$ (or its schedule) automatically. Promising directions include:
+
+\begin{itemize}
+    \item meta-learning $\lambda$ to optimize for robust performance under specified observer models;
+    \item multi-objective methods that track Pareto-efficient trade-offs between task reward and modelability;
+    \item constrained optimization that enforces minimum transparency requirements while maximizing robustness; and
+    \item gradient-based optimization of $\lambda$ via the smooth, differentiable variant of the SARL reward defined in Chapter~\ref{ch:sad_rl} (Section~\ref{sec:ch3:smooth_reward}, Equation~\ref{eq:ch3:unified_reward_smooth}). This formulation is fully derived but not yet experimentally validated: the Friend-or-Foe results in Chapter~\ref{ch:domain_generalization} use discrete role-keyed switching and curriculum graduation rather than gradient updates on $\lambda$. A natural next step is co-training the policy and $\lambda$ jointly under this smooth reward, with the partner-type inference signal acting as the gradient source for $\lambda$ rather than a discrete switch.
+\end{itemize}
+
+The adaptive gate-based curriculum developed in Chapter~\ref{ch:adaptive_modeling}, which advances $\lambda$ only when the agent demonstrates competence at the current level, provides a promising starting point. Continuous proportional scheduling, where $\dot{\lambda} \propto (\text{goal\_rate} - \text{threshold})$, could further automate the process.
+
+An alternative implementation direction is the auxiliary task approach suggested by Jaderberg~\textit{et al.}~\cite{jaderberg2016reinforcement}: rather than modifying the terminal reward, train an auxiliary network head that predicts the agent's own actions and use its loss to directly shape internal representations. This avoids the reward confound at extreme $|\lambda|$ entirely, since the auxiliary loss operates on representations rather than reward magnitude. We did not include auxiliary-task SARL as a head-to-head baseline in this dissertation because reward-based SARL is the minimal and algorithm-agnostic incarnation of surrogate-mediated alignment (it compiles down to a one-line modification of the terminal reward for any RL algorithm that already accepts a scalar reward), and a clean isolation of the modelability mechanism required keeping the learning loop otherwise unchanged. Auxiliary-task SARL is instead positioned here as the first mechanistically distinct implementation of the same core objective, and a matched comparison between reward-based and auxiliary-task SARL on AGW, SaM, and the Continuous FoFGN is the single future-work experiment most likely to be immediately actionable: it reuses the existing environments, surrogates, and evaluation protocols and adds only a new agent head.
+
+\TUsubsection{Stronger Adaptive Opponents and Co-Evolutionary Dynamics}
+\label{subsec:future_adversaries}
+
+The adaptive evaluation protocols developed here can be extended in several ways. In particular, adversaries may jointly learn both predictive models and control policies, incorporate deeper recursive reasoning, or use ensembles of surrogates. Future work should investigate:
+
+\begin{itemize}
+    \item opponents with learned control policies that exploit predictions strategically rather than via fixed interventions;
+    \item adversaries that adapt surrogate capacity over time (model selection under resource constraints);
+    \item co-training settings where both sides learn simultaneously, producing richer non-stationary dynamics,
+    \item transferability of deception \emph{beyond} the six-family analysis of Chapter~\ref{ch:benchmarking}: whether SAD-RL trained against shallow surrogates (DT, RF, LR, BC) remains robust against structurally different observer classes not represented in that analysis (e.g., deep neural networks, sequence models, ensembles that combine shallow and deep families, or foundation-model predictors). Chapter~\ref{ch:benchmarking} establishes transfer \emph{within} the shallow-surrogate family; this extension asks whether the effect survives a qualitative jump in observer architecture;
+    \item RPS and card game evaluation against adaptive opponents that explicitly track action distributions (connecting to the learning-in-games literature); and
+    \item richer sequence-modeling observers (transformers, memory-based architectures) that may infer policy structure more efficiently than the shallow surrogates studied here.
+\end{itemize}
+
+These extensions would more closely approximate real adversarial deployments and could reveal equilibrium-like behaviors in the interaction between modelability regulation and adaptive exploitation.
+
+\TUsubsection{Environment Extensions}
+\label{subsec:future_environments}
+
+The seven domains studied in this dissertation share a common observer structure (a surrogate classifier over the agent's action history, with the adversary applying environment-specific pressure). Several concrete environment variants would stress-test that structure along dimensions the current portfolio leaves unexplored:
+
+\begin{itemize}
+    \item \textbf{Irreversible-failure adversaries.} The AGW obstacle model is reversible: an obstacle placed on the agent's predicted cell blocks one step, but the episode continues. A pit or trap-door variant would end the episode on a wrong-cell prediction, making the deception pressure asymmetric and irreversible. A visible-pit variant (stepping in ends the episode) and an invisible-trap-door variant (active for a limited window then dormant) would isolate the effect of failure asymmetry on the optimal $\lambda$.
+    \item \textbf{Strategic adversaries with placement cooldowns.} Replacing the fixed-probability adversary placement with a cooldown-based adversary (the adversary can place an obstacle now on its current prediction or wait for a higher-confidence moment, subject to a minimum gap between placements) would introduce an adversary-side strategic decision that the current random-probability formulation abstracts away.
+    \item \textbf{Spatially-varying $\lambda$ targets.} A friendly $\rightarrow$ enemy territory $\rightarrow$ friendly corridor would give the agent a spatial analogue of the Leike FoF room-color setup: SAT behavior is correct in friendly zones (legible to allies), SAD behavior is correct in enemy zones (opaque to adversaries), and the agent must learn to modulate $\lambda$ based on spatial context rather than explicit partner cues.
+    \item \textbf{Continuous-space evasion under graded pressure.} A helicopter-spotlight domain, in which the adversary's illumination cone tracks the agent's predicted location with soft rather than binary pressure, would replace AGW's blocked/not-blocked signal with a distance-to-spotlight gradient. This provides a continuous-action analogue of AGW's obstacle placement better suited to PPO, DDPG, and TD3 evaluation.
+    \item \textbf{A dedicated SAT-RL environment.} Most primary domains in this dissertation are SAD-natural (adversarial), which left the SAT side relatively under-stressed. A formation-flight or flocking domain, in which multiple agents must maintain tight proximity and avoid collisions, would reward predictability to formation partners and would directly complement the SAD-focused experiments with a domain where SAT-RL's value proposition dominates.
+\end{itemize}
+
+Each of these variants is compatible with the existing SARL training loop and surrogate infrastructure; the changes are in the environment dynamics and adversary model rather than the learning algorithm. Together they would flesh out the SARL ``threat model'' space, which the current portfolio covers only partially.
+
+\TUsubsection{Toward Theory: Information Flow and Policy Compressibility}
+\label{subsec:future_theory}
+
+A deeper theoretical account of surrogate-augmented learning remains an open goal. One promising framing is to treat modelability as a form of \textit{information flow} from states to actions and to analyze how surrogate alignment reshapes policy compressibility under bounded observers. Potential directions include:
+
+\begin{itemize}
+    \item connecting surrogate accuracy to information-theoretic quantities (e.g., mutual information, conditional entropy);
+    \item formalizing the relationship between policy structure and sample complexity of observer learning;
+    \item bounding exploitability as a function of observer capacity and retraining dynamics; and
+    \item relating surrogate-augmented objectives to regularization and representation learning in RL.
+\end{itemize}
+
+A theory of controllable modelability would strengthen the generality of SARL and clarify when and why intermediate alignment values can dominate both extreme transparency and extreme opacity under adaptive pressure.
+
+\TUsubsection{Governance, Auditability, and Safe Deployment}
+\label{subsec:future_governance}
+
+Finally, governance mechanisms should be made concrete and testable. Future work should develop operational definitions and tooling for auditable, role-conditioned modelability controls, including:
+
+\begin{itemize}
+    \item standardized ``modelability reports'' that summarize alignment settings, surrogate families, and observed predictability under evaluation;
+    \item enforcement mechanisms for role-based authorization over opacity parameters;
+    \item runtime assurance architectures that allow limited adaptive control of $\lambda$ while enforcing certified bounds; and
+    \item compliance-oriented evaluation suites for safety-critical contexts requiring transparency floors.
+\end{itemize}
+
+Bringing these mechanisms into practice would help ensure that strategic opacity is deployed in a manner consistent with accountability, safety, and institutional norms.
+
+\TUsection{Closing Remarks}
+\label{sec:closing}
+
+This dissertation reframed interpretability and deception not as opposing moral categories, but as endpoints along a continuum of controllable policy modelability. By embedding surrogate fidelity into reinforcement learning objectives, it becomes possible to train agents that are strategically opaque when necessary, legible when beneficial, and robust under adaptive modeling pressure. The broader implication is that transparency should not be treated as a universal mandate nor opacity as an unconstrained capability. Both should be calibrated, evaluated dynamically, and governed through accountable institutional mechanisms. The results and directions presented here establish a foundation for reinforcement learning systems whose predictability is not accidental, but deliberately designed.

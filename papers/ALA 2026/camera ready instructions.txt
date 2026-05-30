@@ -1,0 +1,37 @@
+Dear Authors,
+
+We hope you are doing well.
+
+This is a friendly reminder to submit the camera-ready version of your accepted paper for the Adaptive and Learning Agents (ALA) Workshop at AAMAS 2026.
+
+Please upload your final (non-anonymized) camera-ready paper via OpenReview by clicking the “Camera Ready” button on your submission page.
+
+Deadline: April 15th, 2026
+
+When preparing your camera-ready version, please ensure that:
+• Author names and affiliations are included
+• The paper reflects any revisions based on reviewer feedback (if applicable)
+• The final PDF is the version intended for publication
+
+In addition, please include the following in the preamble of your paper:
+
+\setcopyright{none}
+\acmConference[ALA '26]%
+{Proc.@ of the Adaptive and Learning Agents Workshop (ALA 2026)}%
+{May 25 -- 26, 2026}%
+{Paphos, Cyprus, https://alaworkshop2026.github.io/}%
+{Aydeniz, Delgrange, Mohammedalamen, Yang (eds.)}%
+\copyrightyear{2026}
+\acmYear{2026}
+\acmDOI{}
+\acmPrice{}
+\acmISBN{}
+\settopmatter{printacmref=false}
+
+If you have any questions or encounter any issues with the submission process, please feel free to contact us.
+
+We look forward to your final submissions and to seeing you at the workshop.
+
+Best regards,
+
+ALA Organizers

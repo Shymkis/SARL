@@ -1,0 +1,337 @@
+%
+% The University of Tulsa TeX Template
+%
+%
+%                     Written by
+%
+%                 Richard A. Redner
+%             Associate Dean of Research
+%               and Graduate Studies
+%
+%              The University of Tulsa
+%
+%                     July 2004
+%
+%     Please see the README.TUthesis file for information
+%     on using the TUthesis template.
+%
+%              Modified November 2004
+%
+%  Summary of changes
+%      1.  section, subsection and subsubsection replaced with
+%          TUsection, TUsubsection and TUsubsubsection to correct
+%          the Table of Contents.  This will add bold face and
+%          italics to the appropriate places in the Table of Contents.
+%      2.  Spacing added between first few items in Table of Contents.
+%
+%             Modified January 31, 2005
+%
+%  Summary of changes
+%      1.  Correction made to code for the appendices so that the
+%          automatic numbering is correct for subheadings, figures
+%          and tables. TUappendix command added.
+%
+%             Modified August 15, 2005
+%
+%  Summary of changes
+%
+%      1.  Adjusted spacing after "by".
+%      2.  Added Latex option so that margins are correct
+%          for both PDFLaTeX and for LaTeX.
+%
+%             Modified June 14, 2007
+%
+%  Summary of changes
+%
+%      1.  Implementation of changes proposed by Mike Spanehower  and
+%          Jesus Gonzalez to fix the page numbering problem when tables
+%          and figures cover more than one page.
+%      2.  Implemented a test page so that users can directly verify that
+%          all of the margins are correct and made adjustments to current
+%          margins.
+%      3.  Numerous other minor changes to improve the compliance of the
+%          TeX Thesis Template.
+%
+% This TUthesis Template uses the following two style files
+%
+%       TUthesis.sty
+%       setspace.sty
+%
+% The TUthesis style file was created from scratch, but its
+% construction would not be possible without extensive use of
+% the Stanford Ph.D./Thesis style document.
+%
+% The TUthesis style and template files can be used for
+% both theses and dissertations.
+%
+% Richard D. Redner modified this template and the chapters samples
+% on August 18, 2013 to add Lorem Ipsum text, add a setting to change
+% the title of the last chapter, and add the optional argument [htp] to the floats
+% and figures to keep them from floating under the footnotes. He also changed 
+% the year to 2013.
+%
+% Richard D. Redner modified this template on April 28, 2015 to change "Advisor" and
+% "Co-advisor" to "Chair" and "Co-chair" in keeping with the examples in the Guidelines.
+% He also inserted a missing helper word in the chapter one sample.
+%
+% Richard D. Redner modified this template on February 1, 2016 to update the way
+% the user selects pdfTeX or LaTeX to avoid conflicts with standard packages including
+% graphicx.
+%
+% On August 15, 2017, Richard D. Redner modified this template for TU's new electronic submission
+% and publication process. He removed code for generating signature lines, 
+% making the Signature Page into the Committee Page.
+% He also changed the margins to be 1 inch all the way around.
+
+% On September 29, 2022 Dr. Nathan F. Hutchins modified this template to 
+% meet the new standards for The University of Tulsa. He is making this compatible with Overleaf.com.
+%   1. Fix margins and spacing
+%   2. Added examples of how to work in this document (Directories, Figures, etc)
+%   
+
+% \documentclass[12pt,letterpaper,draft]{report} %JS: Compile with this line first
+\documentclass[12pt,letterpaper]{report} %JS: Then recompile with this line after
+
+\RequirePackage{setspace}
+\usepackage{boxedminipage}
+
+%% Hutchins 30-SEPT-2022
+%% added to have blocks of dummy text to test margins and breaks!
+%% also just to show some silly examples of cool things 
+\usepackage[]{lipsum} 
+\usepackage[]{graphicx}
+\usepackage[]{multirow}
+
+%JS: Our packages
+\usepackage{algorithm, algpseudocode}
+\usepackage{amsmath, amssymb}
+\usepackage{subcaption}
+\usepackage{placeins}   % provides \FloatBarrier to prevent figures drifting past section boundaries
+\usepackage{float}       % provides [H] placement specifier to keep tables under their headings
+
+% Added by Richard D Redner 2017-08-16
+% If, in the List of Tables or List of Figures, the figure/table numbers
+% colide with the text, increase the 3.5em until the spacing looks good.
+% For consistency, set both the same.
+\usepackage[titles]{tocloft} 
+\cftsetindents{figure}{0em}{3.5em}
+\cftsetindents{table}{0em}{3.5em}
+
+% Modified by Richard D. Redner on February 1, 2016.
+% Uncomment \pdffalse if you are using plain LaTeX.
+\usepackage{ifpdf} %\pdffalse
+
+% At some point in time, you will want to verify
+% that the margins are correct. They should be
+% 1 inch all the way around.
+% Uncomment the \testboxtrue which appears immediately after \begin{document} 
+% and the template will generate a test page.
+%
+\newif\iftestbox
+
+\RequirePackage{TUthesis}
+
+\includeonly{chapter1/Chapter1,
+              chapter2/Chapter2,
+              chapter3/Chapter3,
+              chapter4/Chapter4,
+              chapter5/Chapter5,
+              chapter6/Chapter6,
+              chapter7/Chapter7,
+              chapter8/Chapter8,
+              chapter9/Chapter9,
+              appendix/Appendices}
+
+\begin{document}
+
+\testboxfalse 
+% \testboxtrue
+
+\iftestbox \testboxex \fi
+
+%
+% Enter the information for the title page,
+% signature page and abstract.
+%
+\titleoneline{Surrogate-Augmented Reinforcement Learning}
+\title{Surrogate-Augmented\\Reinforcement Learning}  % The title with line breaks for the front pages.
+\author{Joe Shymanski}
+\degreename{Doctor of Philosophy}
+\dept{Computer Science}
+\submityear{2026}
+
+%
+% If there is a co-advisor, use \coadvisortrue
+% otherwise use \coadvisorfalse
+%
+\coadvisorfalse  %\coadvisortrue
+
+%
+% The number of members on the committee
+% including the chairperson or the co-advisors
+%
+\committeesize=5
+
+\advisor{Sandip Sen}    % name of chairperson or co-advisor
+\secondmember{Sarra Alqahtani} % name of second member or co-advisor
+\thirdmember{Scott Nivison}   % name of third member
+\fourthmember{Bo Hui} % as needed
+\fifthmember{Dale Schoenefeld}   % as needed
+% \sixthmember{Sixth Member}   % as needed
+
+\numofpages{236}                    % number of pages in the document
+\numofchapters=9                   % number of chapters in the document
+\lastchapter{Conclusions}	  % the title of the last numbered chapter
+\numofabstractwords{294}            % number of words in the abstract
+
+%
+% If this is a thesis use \thesistrue
+% and if this is a dissertation use \thesisfalse
+%
+% \thesistrue
+\thesisfalse
+
+% The template is set up for a copyright page along with a figures
+% page and a tables page. If one of these is missing, change
+%
+%      \copyrightrue to  \copyrighfalse
+%      \tablestrue   to  \tablesfalse
+%      \figurestrue  to  \figuresfalse
+%
+% respectively.
+
+\copyrighttrue     %\copyrightfalse
+\figurespagetrue   %\figurespagefalse
+\tablespagetrue    %\tablespagefalse
+
+
+\beforeabstract    % generates the pages that come before the abstract
+\abstractp         % generates initial content of the abstract
+
+%
+% Place the text of the abstract here
+%
+Reinforcement learning (RL) agents deployed in adversarial and other multi-agent environments face a fundamental tension between task performance and policy modelability: behaviors that are highly predictable may enable coordination and oversight, yet they also invite exploitation by adaptive observers. This dissertation introduces Surrogate-Augmented Reinforcement Learning (SARL), a unified framework that embeds surrogate modeling directly into the RL objective to control policy modelability as a first-class design parameter. Building on preliminary work in Surrogate-Augmented Deception in Reinforcement Learning (SAD-RL), which penalizes surrogate predictive accuracy to induce strategic opacity, and its complementary extension Surrogate-Augmented Transparency in Reinforcement Learning (SAT-RL), which rewards surrogate fidelity to encourage interpretability, SARL introduces a signed alignment parameter that continuously spans deception and transparency within a single formulation. We develop a domain-agnostic training algorithm, evaluate surrogate families through systematic comparison, and analyze performance-modelability trade-offs across discrete and continuous environments. To assess robustness under realistic conditions, we introduce adaptive modeling pressure in which external observers retrain surrogates online, revealing a non-monotonic relationship between alignment strength and task success under adaptive pressure. We further investigate cross-domain extension and propose mechanisms for dynamic context switching, enabling agents to regulate opacity or transparency in response to environmental and role-conditioned signals. We also present promising evidence that a randomized-surrogate training protocol supports opponent-agnostic robustness: agents trained with no adversary present achieve higher mean goal rate against adaptive adversaries they never encountered during learning than both vanilla and fixed-surrogate controls, suggesting that surrogate-mediated pressure shapes the intrinsic learnable structure of the policy rather than training a response to a specific opponent. Together, these contributions establish controllable policy modelability as a unifying principle bridging deception, interpretability, and adversarial robustness in reinforcement learning, and provide both algorithmic foundations and empirical evidence for strategically calibrated transparency in autonomous systems.
+
+\acknowledgementsp
+%
+% Place the text of your acknowledgements page here
+%
+I would first like to thank my committee members, Dr.\ Sarra Alqahtani, Dr.\ Scott Nivison, Dr.\ Bo Hui, and Dr.\ Dale Schoenefeld, for their individual contributions to my academic and professional careers, as well as their collective feedback which helped form this dissertation.
+
+I would also like to thank my advisor, Dr.\ Sandip Sen, who took me and my fellow labmates in as family since the first day of graduate school. The relaxed banter before late-night meetings, friendly racquetball competitions, conference trips, motivational talks, and loving demeanor were all perks I certainly took for granted alongside the stellar academic acumen he provided.
+
+Lastly, I would like to thank my family, who have provided the unwavering support I needed to survive the long and often unforgiving hours demanded by this kind of work. As this project marks the culmination of a decades-long academic journey, this accomplishment is theirs just as much as mine.
+
+\afteracknowledgementsp
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Main Body of Document
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\include{chapter1/Chapter1}
+\include{chapter2/Chapter2}
+\include{chapter3/Chapter3}
+\include{chapter4/Chapter4}
+\include{chapter5/Chapter5}
+\include{chapter6/Chapter6}
+\include{chapter7/Chapter7}
+\include{chapter8/Chapter8}
+\include{chapter9/Chapter9}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% NOMENCLATURE
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\newpage
+\null\vspace{.2truein}
+\addtocontents{toc}{\protect\addvspace{10pt}}
+\addcontentsline{toc}{section}{\contentsadj NOMENCLATURE}
+\centerline{\bf NOMENCLATURE}
+\vspace{\baselineskip}
+
+\noindent The dissertation uses the symbols listed in Tables~\ref{tab:nomenclature_roman} and~\ref{tab:nomenclature_greek}. Roman-letter symbols appear in Table~\ref{tab:nomenclature_roman} in alphabetical order, with calligraphic variants listed adjacent to their plain counterparts at each shared base letter; Greek-letter symbols appear in Table~\ref{tab:nomenclature_greek} in Greek alphabetical order. Calligraphic letters ($\mathcal{A}, \mathcal{B}, \mathcal{G}, \mathcal{S}, \mathcal{V}$) denote sets, families, or distributions; plain letters ($A, B, P, R, H, M$) denote scalars or scalar-valued functions. A handful of symbols share a base letter and are disambiguated by typography or by the presence of an argument.
+
+\begin{table}[ht]
+    \centering
+    \caption{Roman-letter notation used throughout the dissertation. Calligraphic variants are listed adjacent to their plain counterparts at each shared base letter.}
+    \label{tab:nomenclature_roman}
+    \begin{tabular}{p{0.16\linewidth} p{0.78\linewidth}}
+    \hline
+        Symbol & Meaning \\
+    \hline
+        $\mathcal{A}$ & Action space (calligraphic). \\
+        $A$ & Surrogate prediction accuracy scalar, $A \in [0, 1]$ (plain). \\
+        $a$ & Action; $\hat{a}$ denotes a surrogate-predicted action. \\
+        $\mathrm{Acc}(\hat{\pi}_\psi, \tau)$ & Per-trajectory accuracy operator; $A_e = \mathrm{Acc}(\hat{\pi}_\psi, \tau_e)$ when computed on a single episode. \\
+        $\mathcal{B}_e$ & Replay buffer at episode $e$ (calligraphic, subscripted). \\
+        $B$ & Arena boundary length in continuous domains (plain, no subscript). \\
+        $d_\pi$ & State-visitation distribution induced by policy $\pi$. \\
+        $E$ & Total number of training episodes. \\
+        $\mathcal{G}$ & Family of surrogate models (e.g.\ DT-d2, DT-d4, RF, BC). \\
+        $H$ & Episode horizon (maximum step count per episode), used as a scalar in Algorithm~\ref{alg:sarl_core}. Distinct from the entropy function $H(\cdot)$ below: the bare $H$ denotes the horizon, while $H$ with an argument denotes Shannon entropy. \\
+        $H(\pi)$, $H(a \mid s)$ & Action entropy of policy $\pi$ and conditional entropy of action given state. \\
+        $h_b(p)$ & Binary entropy function, $h_b(p) = -p \log p - (1-p)\log(1-p)$. \\
+        $M(\pi, \mathcal{G})$ & Policy modelability against surrogate family $\mathcal{G}$. \\
+        $N_{\mathrm{update}}$ & Surrogate refit frequency in episodes (default: every 10 episodes). \\
+        $P$ & Task performance signal, $P \in \{-1, +1\}$. \\
+        $p_{\text{obs}}$ & Per-step obstacle-placement probability in AGW. \\
+        $R$ & Reward function. The SARL composite reward signal is $R = (1-|\lambda|)P + \lambda(2A-1)$. \\
+        $R_s$ & Smooth differentiable variant of $R$ (Equation~\ref{eq:ch3:unified_reward_smooth}). \\
+        $r$ & Role indicator in Friend-or-Foe environments, $r \in \{-1, 0, +1\}$ (foe / random / friend). \\
+        $\mathcal{S}$ & State space (calligraphic). \\
+        $s, s'$ & States (current, next). \\
+        $T$ & Transition function $T : \mathcal{S} \times \mathcal{A} \to \Delta(\mathcal{S})$. \\
+        $\mathcal{V}_e$ & Held-out validation split, $\mathcal{V}_e \subseteq \mathcal{B}_e$. \\
+        $w$ & MORL linear scalarization weight (Hayes et al.\ 2022; Felten et al.\ 2023). \\
+        $w(\lambda)$ & Smoothing weight inside $R_s$ (Equation~\ref{eq:ch3:smooth_weight}); a function of $\lambda$, distinct from the bare MORL scalar $w$ above. \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+    \centering
+    \caption{Greek-letter notation used throughout the dissertation, in Greek alphabetical order.}
+    \label{tab:nomenclature_greek}
+    \begin{tabular}{p{0.08\linewidth} p{0.86\linewidth}}
+    \hline
+        Symbol & Meaning \\
+    \hline
+        $\gamma$ & MDP discount factor, $\gamma \in [0, 1)$. \\
+        $\Delta(\mathcal{S})$ & Set of probability distributions over $\mathcal{S}$ (used in the transition function $T$). \\
+        $\delta$ & Smoothing constant in the smooth reward variant $R_s$ (Equation~\ref{eq:ch3:smooth_weight}); distinct from the accuracy tolerance $\varepsilon$. \\
+        $\varepsilon$ & Tolerance for $\varepsilon$-tolerant action matching in continuous-action accuracy (Equation~\ref{eq:accuracy}). \\
+        $\theta$ & Learnable parameters of agent policy $\pi_\theta$. \\
+        $\lambda$ & Modelability alignment parameter, $\lambda \in [-1, 1]$ (negative = SAD, positive = SAT). \\
+        $\pi_\theta$ & Agent policy parameterized by $\theta$. \\
+        $\hat{\pi}_\psi$ & Surrogate (predictive) policy parameterized by $\psi$. \\
+        $\tau$ & Trajectory (sequence of state-action pairs); $\tau_e$ is the trajectory of episode $e$. \\
+        $\psi$ & Learnable parameters of surrogate policy $\hat{\pi}_\psi$. \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\vspace{\baselineskip}
+\noindent\textbf{Notes on shared-letter disambiguation.} The following symbols share a base letter with another symbol in the dissertation and are disambiguated by typography or by the presence of an argument:
+\begin{itemize}
+\item $\mathcal{A}$ (calligraphic) denotes the action \emph{set}; $A$ (plain) denotes the surrogate accuracy \emph{scalar}.
+\item $\mathcal{B}_e$ (calligraphic, subscripted by episode) denotes the replay \emph{buffer}; $B$ (plain, no subscript) denotes the arena \emph{boundary} length in continuous-domain experiments.
+\item $H$ (no argument) denotes the integer episode \emph{horizon} in Algorithm~\ref{alg:sarl_core}; $H(\pi)$ and $H(a \mid s)$ (with an argument) denote action and conditional Shannon \emph{entropy}.
+\item $w$ (bare scalar) is the MORL linear scalarization weight; $w(\lambda)$ is the smoothing-weight \emph{function} of $\lambda$ used inside $R_s$ (Equation~\ref{eq:ch3:smooth_weight}). The two are unrelated: $w$ alone is a hyperparameter swept by the MORL baseline, whereas $w(\lambda)$ is a fixed function of the SARL alignment parameter.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% BIBLIOGRAPHY
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\bibliographyp
+\bibliography{MyBibliography}
+\bibliographystyle{plain}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% APPENDICES AS NECESSARY
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\appendixpages       % prepare for the generation of the appendices
+\include{appendix/Appendices}
+\end{document}

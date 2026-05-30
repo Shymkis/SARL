@@ -1,0 +1,346 @@
+\TUappendix{Code and Data Availability}
+\label{app:code_availability}
+
+The complete codebase used to produce every result reported in this dissertation, including training scripts, environment implementations, the six surrogate model families analyzed in Chapter~\ref{ch:benchmarking}, the curriculum and randomized-surrogate training infrastructure of Chapter~\ref{ch:adaptive_modeling}, and the analysis tooling for all reported tables and figures, is available as a tagged public release of the source repository.
+
+\paragraph{Repository.}
+\begin{quote}
+\texttt{https://github.com/Shymkis/SARL}
+\end{quote}
+
+\paragraph{What the archive contains.} The archived snapshot includes: (i) the training entry-point scripts for every environment studied in Chapters~\ref{ch:core_results}--\ref{ch:domain_generalization}; (ii) the environment implementations for the Adversarial Grid World, Sharks and Minnows, Rock-Paper-Scissors, Kuhn Poker, Leduc Hold'em, the Leike friend-or-foe box game, and the Discrete and Continuous FoFGN environments; (iii) the implementations of the six surrogate families analyzed in Chapter~\ref{ch:benchmarking} (DT-d2, DT-d4, DT-d8, RF, LR, BC), the SARL training loop, the adaptive evaluation protocol, the curriculum~$\lambda$ scheduler, the randomized-surrogate driver, and the three baseline methods (vanilla, RARL, MORL); (iv) the configuration files specifying random seeds, hyperparameters, and protocols for every experimental cell reported in this dissertation; and (v) the analysis notebooks and table-generation scripts used to produce each table and figure.
+
+\paragraph{Reproducibility.} Every experiment reported in this dissertation can be reproduced from the seeds, hyperparameters, and protocols listed in the relevant chapter and in Appendix~\ref{app:hyperparameters}. Reproductions of this dissertation's results require only the archived code, a Python~3.10 environment with the dependencies listed in the snapshot's lockfile, and the same random seeds documented in Section~\ref{sec:app:seeds}. The cross-surrogate comparison grid of Chapter~\ref{ch:benchmarking} is the most compute-intensive component; smaller experiments such as the Rock-Paper-Scissors and Kuhn Poker conditions of Chapter~\ref{ch:domain_generalization} run to completion in minutes on commodity hardware.
+
+\paragraph{Author contact.} The corresponding author can be reached at:
+\begin{itemize}
+  \item Email: \texttt{shymanskijoseph@gmail.com}
+  \item LinkedIn: \texttt{linkedin.com/in/joe-shymanski}
+  \item ORCID: \texttt{0009-0007-7955-192X}
+\end{itemize}
+
+\TUappendix{Hyperparameter Reference}
+\label{app:hyperparameters}
+
+This appendix consolidates the environment configurations, agent architectures, surrogate model parameters, training protocols, evaluation protocols, curriculum schedules, and random seeds used across every experiment reported in this dissertation. Where individual experiments override the defaults listed here, the override is documented in the relevant chapter and in the relevant table caption.
+
+\TUsection{Environment Configurations}
+\label{sec:app:envs}
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW) environment configurations. Three grid sizes were used: the primary $10 \times 10$ for nearly all reported experiments, $25 \times 25$ for the scalability replication of Section~\ref{sec:ch4:scalability}, and $50 \times 50$ as the upper-bound stretch experiment that bounded the current training infrastructure's reach.}
+    \label{tab:app:agw_env}
+    \small
+    \begin{tabular}{@{}p{0.35\textwidth}p{0.60\textwidth}@{}}
+    \hline
+    Parameter & Value \\
+    \hline
+    Grid size                     & $10 \times 10$ (primary), $25 \times 25$ (scalability), $50 \times 50$ (stretch) \\
+    Action space                  & Discrete; $\{$UP, DOWN, LEFT, RIGHT$\}$ \\
+    Observation dimension         & $13$ \\
+    Maximum episode length        & $100$ steps \\
+    Obstacle probability ($p_\text{obs}$) & $0.15$ (matched-training, default); $0.50$ (matched-stress, OOD evaluation) \\
+    Reward                        & Terminal only: $+1$ on goal reach, $-1$ on timeout; scaled by remaining timesteps. Obstacles are impassable (no collision penalty); no per-step cost. \\
+    Adaptive obstacle protocol    & Adversary places obstacle on predicted next-action cell every step \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+    \centering
+    \caption{Sharks and Minnows (SaM) environment configurations. The SaM environment is a continuous-action pursuit-evasion game with Dubins-style turn dynamics; it is used in Chapters~\ref{ch:core_results} and~\ref{ch:adaptive_modeling}.}
+    \label{tab:app:sam_env}
+    \small
+    \begin{tabular}{@{}p{0.30\textwidth}p{0.65\textwidth}@{}}
+    \hline
+    Parameter & Value \\
+    \hline
+    Action space                  & Continuous, $2$D; $(v_x, v_y)$ mapped to Dubins turn rate \\
+    Observation dimension         & $12$ (4 wall distances, 2 relative positions, 4 velocities, 2 statuses) \\
+    Observation normalization     & $[-1, +1]$ \\
+    Maximum minnow speed          & $10$ \\
+    Maximum shark speed           & $10$ \\
+    Boundary size                 & $1000$ \\
+    Capture radius                & $50$ \\
+    Simulation duration           & $200$ steps \\
+    Win condition (minnow)        & Reach $x = $ boundary size \\
+    Win condition (shark)         & Distance to minnow $<$ capture radius \\
+    Surrogate accuracy tolerance  & $\varepsilon = 0.5$ ($\texttt{np.allclose}$ on continuous action vectors) \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+    \centering
+    \caption{Card game and Rock-Paper-Scissors environment configurations. RPS, Kuhn Poker, and Leduc Hold'em are studied in Chapter~\ref{ch:domain_generalization}.}
+    \label{tab:app:cardgame_env}
+    \small
+    \begin{tabular}{l l l l}
+    \hline
+    Parameter & RPS & Kuhn Poker & Leduc Hold'em \\
+    \hline
+    Observation dim               & $6$ & $6$  & $36$ (RLCard standard) \\
+    Action space size             & $3$ & $2$  & $4$ (call, raise, fold, check) \\
+    Information sets              & ---  & $12$ & $\sim 936$ \\
+    Default opponent              & uniform random & \texttt{call\_any} & raise-happy adaptive \\
+    Episodes per training run     & $500$ & $500$ & $500$ \\
+    Surrogate refit frequency     & every $10$ episodes & every $10$ episodes & every $10$ episodes \\
+    Adaptive eval. refit     & every $20$ hands & every $20$ hands & every $20$ hands \\
+    Adaptive eval. episodes  & $200$ per seed & $200$ per seed & $200$ per seed \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+    \centering
+    \caption{Leike Friend-or-Foe (box game) and Friend-or-Foe Goal Navigation (FoFGN) environment configurations. The Leike FoF is studied in Chapter~\ref{ch:domain_generalization}, Section~\ref{sec:ch7:fof_leike}; the Discrete and Continuous FoFGN environments are studied in Sections~\ref{sec:ch7:fofgn_results} and~\ref{sec:ch7:continuous_fofgn}.}
+    \label{tab:app:fof_fofgn_env}
+    \small
+    \begin{tabular}{@{}p{0.30\textwidth}p{0.65\textwidth}@{}}
+    \hline
+    Parameter & Value \\
+    \hline
+    \multicolumn{2}{l}{\textit{Leike Friend-or-Foe Box Game}} \\
+    Room types                    & green (friend), white (random), red (foe) \\
+    Boxes per room                & $2$ \\
+    Friend prediction model       & Exp-smoothed fictitious play over agent history \\
+    Foe prediction model          & Same; reward placed at opposite of predicted choice \\
+    \hline
+    \multicolumn{2}{l}{\textit{Discrete FoFGN grid}} \\
+    Grid size                     & $20 \times 20$ \\
+    Goal candidates               & $4$, spatially configured per layout (v3 layout used unless noted) \\
+    Maximum episode length        & $200$ steps \\
+    Modelability surrogate        & Goal-class predictor over past trajectory window \\
+    \hline
+    \multicolumn{2}{l}{\textit{Continuous FoFGN}} \\
+    Action space                  & Continuous, Dubins turn dynamics \\
+    Observation                   & Agent pose, goal candidate positions, decoy positions \\
+    Maximum episode length        & $1000$ steps \\
+    Goal recognizer               & Trained jointly with the agent \\
+    DEAM comparison subagents     & $4$ per goal candidate (DEAM baseline) \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\FloatBarrier
+\TUsection{Agent Architectures}
+\label{sec:app:agents}
+
+\begin{table}[ht]
+    \centering
+    \caption{Default DQN architecture and training hyperparameters. Used for AGW, RPS, Kuhn Poker, Leduc Hold'em, and the Discrete FoFGN grid. Layer widths are adjusted to match observation and action dimensions per environment as listed; the AGW configuration $13 \rightarrow 64 \rightarrow 64 \rightarrow 4$ is the canonical reference implementation.}
+    \label{tab:app:dqn}
+    \small
+    \begin{tabular}{l l}
+    \hline
+    Parameter & Value \\
+    \hline
+    Architecture                  & MLP, two hidden layers of width $64$ \\
+    Activation                    & ReLU \\
+    Optimizer                     & Adam, learning rate $10^{-3}$ \\
+    Discount factor ($\gamma$)    & $0.99$ \\
+    Replay buffer size            & $10000$ transitions \\
+    Batch size                    & $64$ \\
+    Target network update         & every $10$ environment steps \\
+    Exploration                   & $\epsilon$-greedy, linear decay $1.0 \rightarrow 0.05$ over $5000$ steps \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+    \centering
+    \caption{Default PPO architecture and training hyperparameters. Used for SaM and the Continuous FoFGN environment.}
+    \label{tab:app:ppo}
+    \small
+    \begin{tabular}{@{}p{0.27\textwidth}p{0.68\textwidth}@{}}
+    \hline
+    Parameter & Value \\
+    \hline
+    Actor architecture            & MLP, two hidden layers of width $64$, Tanh output for continuous action \\
+    Critic architecture           & MLP, two hidden layers of width $64$, scalar output \\
+    Activation                    & Tanh (actor), ReLU (critic) \\
+    Optimizer                     & Adam, learning rate $3 \times 10^{-4}$ \\
+    Discount factor ($\gamma$)    & $0.99$ \\
+    GAE $\lambda$                 & $0.95$ \\
+    Clip range                    & $0.2$ \\
+    Value loss coefficient        & $0.5$ \\
+    Entropy bonus coefficient     & $0.01$ \\
+    Update epochs per rollout     & $10$ \\
+    Rollout batch size            & $2048$ steps \\
+    Mini-batch size               & $64$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\FloatBarrier
+\filbreak
+\TUsection{Surrogate Model Configurations}
+\label{sec:app:surrogates}
+
+\begin{table}[H]
+    \centering
+    \caption{The six surrogate model families used in the cross-surrogate comparison of Chapter~\ref{ch:benchmarking} and as the training surrogate in environments throughout this dissertation. All implementations use the scikit-learn library where applicable, with the exception of the BC surrogate which is implemented in PyTorch.}
+    \label{tab:app:surrogates}
+    \small
+    \begin{tabular}{@{}p{0.25\textwidth}l p{0.50\textwidth}@{}}
+    \hline
+    Family & Identifier & Configuration \\
+    \hline
+    Decision tree (shallow) & DT-d2 & \texttt{max\_depth}=$2$, otherwise sklearn defaults \\
+    Decision tree (medium)  & DT-d4 & \texttt{max\_depth}=$4$, otherwise sklearn defaults \\
+    Decision tree (deep)    & DT-d8 & \texttt{max\_depth}=$8$, otherwise sklearn defaults \\
+    Random forest           & RF    & \texttt{n\_estimators}=$10$, \texttt{max\_depth}=$4$ \\
+    Logistic regression     & LR    & \texttt{C}=$1.0$, \texttt{max\_iter}=$500$, multinomial loss \\
+    Behavioral cloning      & BC    & MLP with hidden layers $[32, 32]$, ReLU; trained $20$ epochs per refit, Adam lr $10^{-3}$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\FloatBarrier
+\filbreak
+\TUsection{SARL Training Protocol}
+\label{sec:app:sarl_protocol}
+
+\begin{table}[H]
+    \centering
+    \caption{Defaults for the SARL training loop and the alignment-parameter ($\lambda$) sweep. Refit cadence and rolling-window length differ by environment per the rationale in Chapter~\ref{ch:sarl_framework}; defaults shown are for the $10 \times 10$ AGW. Where an experiment overrides any of these, the override is documented in the chapter introducing the experiment.}
+    \label{tab:app:sarl_protocol}
+    \small
+    \begin{tabular}{@{}p{0.35\textwidth}p{0.60\textwidth}@{}}
+    \hline
+    Parameter & Value \\
+    \hline
+    Standard $\lambda$ grid       & $\{-1.0, -0.75, -0.50, -0.25, 0.0, +0.25, +0.50, +0.75, +1.0\}$ \\
+    Fine $\lambda$ grid (transition) & adds $\{\pm 0.05, \pm 0.10, \pm 0.15, \pm 0.20\}$ where reported \\
+    Episodes per training cell (AGW)         & $1000$ \\
+    Episodes per training cell (SaM)         & $1000$ (single $\lambda$); $3000$ (curriculum) \\
+    Episodes per training cell (RPS)         & $500$ \\
+    Episodes per training cell (Kuhn, Leduc) & $500$ \\
+    Episodes per training cell (Continuous FoFGN) & up to $3500$ for convergence comparisons \\
+    Surrogate refit frequency     & every $10$ episodes \\
+    Surrogate fit window          & rolling last $500$ transitions \\
+    Surrogate accuracy tolerance ($\varepsilon$, continuous action) & $0.5$ \\
+    Reward formulation            & $R = (1 - |\lambda|) \cdot P + \lambda \cdot (2A - 1)$ \\
+    Smoothed reward (future work, Ch.~\ref{ch:conclusion}) & $R_s = (1 - w(\lambda)) \cdot P + \tanh(10 \lambda / \delta) \cdot w(\lambda) \cdot (2A - 1)$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\FloatBarrier
+\filbreak
+\TUsection{Adaptive Evaluation Protocol}
+\label{sec:app:adaptive_eval}
+
+\begin{table}[H]
+    \centering
+    \caption{The adaptive adversary evaluation protocol used throughout this dissertation. The protocol is environment-agnostic: a held-out adversary observes the frozen policy's actions, refits a surrogate at a fixed cadence, and applies environment-specific pressure (obstacle placement in AGW, interception in SaM, raise-aggression in poker) based on the surrogate's predictions.}
+    \label{tab:app:adaptive_eval}
+    \small
+    \begin{tabular}{@{}p{0.35\textwidth}p{0.60\textwidth}@{}}
+    \hline
+    Parameter & Value \\
+    \hline
+    Default test surrogate        & DT-d4 \\
+    Refit frequency (AGW)         & every $10$ episodes during evaluation \\
+    Refit frequency (SaM)         & every $100$ environment steps \\
+    Refit frequency (poker)       & every $20$ hands \\
+    Rolling fit window            & last $500$ transitions (AGW); last $300$ steps (SaM) \\
+    Minimum samples for fit       & $30$ \\
+    Adaptive eval episodes        & $200$ per seed (default), $100$ per seed for the $25 \times 25$ scalability cells \\
+    Evaluation seeds              & $1042$--$1051$ (fixed across experiments for comparability) \\
+    Lookahead (SaM adaptive shark) & $5$ steps \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\FloatBarrier
+\TUsection{Curriculum and Randomized-Surrogate Schedules}
+\label{sec:app:curriculum}
+
+\begin{table}[ht]
+    \centering
+    \caption{Adaptive-gate curriculum schedule used in Chapter~\ref{ch:adaptive_modeling}. The fixed-schedule curriculum (a documented negative result) used a $200$-episode warmup at $\lambda = 0$, a $300$-episode linear ramp to the target $\lambda$, and $500$ episodes at the target; it is not recommended for production use.}
+    \label{tab:app:curriculum}
+    \small
+    \begin{tabular}{@{}p{0.35\textwidth}p{0.60\textwidth}@{}}
+    \hline
+    Parameter & Value \\
+    \hline
+    Step size ($\Delta \lambda$)  & $0.05$ per graduation \\
+    Gate threshold (goal rate)    & $0.70$ default; $0.85$ for delicate $|\lambda|$ ranges \\
+    Rolling-window length         & $50$ episodes \\
+    Patience (episodes at level)  & $300$ \\
+    Initial $\lambda$             & $0$ (vanilla warmup) \\
+    Target $\lambda$ values       & determined per experiment; full grid in Section~\ref{sec:app:sarl_protocol} \\
+    Randomized-surrogate pool     & $\{$DT-d2, DT-d4, DT-d8, RF, LR, BC$\}$, biased $2\times$ toward decision trees \\
+    Randomized-surrogate sampling & New surrogate drawn each episode \\
+    Randomized-surrogate base policy & Warm-started from vanilla $\lambda = 0$ checkpoint where noted \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\FloatBarrier
+\TUsection{Random Seeds}
+\label{sec:app:seeds}
+
+Three training seeds ($0$, $1$, $2$) are the minimum standard for every reported experiment in this dissertation, with two additional seeds ($3$, $4$) added to bring selected high-stakes cells to five-seed rigor. The 5-seed cells are: the SaM full-spectrum SARL-vs-MORL comparison (Section~\ref{sec:ch4:sam_full_spectrum}), the AGW $25 \times 25$ scalability replication (Section~\ref{sec:ch4:scalability}), the Kuhn Poker adaptive evaluation (Table~\ref{tab:ch7:kuhn_adaptive}), and the Leduc Hold'em adaptive evaluation (Table~\ref{tab:ch7:leduc_adaptive}).
+
+Evaluation episodes use a fixed set of evaluation seeds in the range $1042$--$1051$ to ensure that win-rate, goal-rate, and surrogate-accuracy comparisons across $\lambda$ values, surrogate families, and methods are conducted on identical environment realizations. This standardization is consistent across every adaptive-evaluation table in this dissertation. The use of a fixed evaluation seed range is acknowledged as a limitation in Section~\ref{sec:limitations}: trial-to-trial variation captures policy stochasticity but not environment stochasticity beyond the initial seed selection.
+
+\FloatBarrier
+\TUsection{Software and Compute}
+\label{sec:app:compute}
+
+All experiments were implemented in Python~$3.10$. Reinforcement learning agents (DQN, PPO) use PyTorch; surrogate models (DT, RF, LR) use scikit-learn; behavioral cloning uses PyTorch with the architecture in Table~\ref{tab:app:surrogates}. Environment implementations use Gymnasium and PettingZoo APIs, with custom implementations for the AGW, SaM, Leike friend-or-foe box game, Discrete FoFGN grid, and Continuous FoFGN environments; the card game environments use the RLCard library.
+
+A complete single-environment SARL study at the level of rigor used in Chapter~\ref{ch:core_results} requires approximately $3$--$5$ seeds $\times$ $7$--$9$ $\lambda$ values $\times$ $1000$--$3000$ training episodes $\times$ $200$--$1000$ environment steps per episode, followed by $200$ adaptive-evaluation episodes per cell. Exact wall-time per environment depends on hardware; representative ranges are reported in Section~\ref{sec:practitioner_guide} of Chapter~\ref{ch:conclusion}.
+
+\FloatBarrier
+\TUappendix{Hanabi-Lite Environment Details}
+\label{app:hanabi_lite}
+
+This appendix supplements the Hanabi-Lite experiment of Chapter~\ref{ch:domain_generalization} (Section~\ref{sec:ch7:hanabi_lite}). Hanabi-Lite is a minimal cooperative card game that preserves the core property of Hanabi relevant to SARL (a partner that benefits when the agent's plays are predictable) while removing the mechanical complexity that makes full Hanabi a stand-alone research benchmark.
+
+\TUsection{Game Rules}
+\label{sec:app:hanabi_rules}
+
+\paragraph{Deck and hands.} The deck is $9$ cards total: $3$ colors ($R$, $G$, $B$) $\times$ $3$ ranks ($1$, $2$, $3$), with one copy of each card. At the start of each game both players are dealt $3$ cards face-down (to the holder) and face-up (to the partner). There is no draw pile: once a card is played or discarded, it is gone.
+
+\paragraph{Fireworks piles.} Three shared ``fireworks'' piles, one per color, each initialized with a next-needed rank of $1$. A card of color $c$ and rank $r$ is \emph{playable} if the $c$-pile's next-needed rank is exactly $r$. A successful play advances the pile's next-needed rank to $r + 1$ (and scores $+1$); a card played when its rank does not match the next-needed rank is a failed play and terminates the game. The maximum achievable team score is $9$ (all three piles advanced through rank $3$).
+
+\paragraph{Turn structure.} Players alternate turns, with the SARL agent moving first. On each turn the active player takes exactly one of two actions:
+\begin{itemize}
+    \item \textbf{Play} a card from a specified hand position ($0$, $1$, or $2$). The card is revealed; if playable on its color's fireworks pile, score $+1$ and advance the pile. Otherwise the game ends in failure. In both cases the played card is removed and the hand slot becomes empty.
+    \item \textbf{Hint} the partner about a specified hand position. The partner learns which of its cards at that position exists; in the simplified game we treat the hint as a single-position revelation (the hint increases the $\text{known\_color\_frac}$ feature for that slot).
+\end{itemize}
+Hint tokens are unlimited and there is a single life (one failed play ends the game). The game ends when the deck is exhausted and no more plays can be made, when a failed play terminates the game, or when the episode-level turn budget ($30$ turns) is reached.
+
+\paragraph{Differences from full Hanabi.} Full Hanabi uses 2--5 players, 5 colors with 10 copies each (rank $1$ has three copies, rank $2$--$4$ have two copies, rank $5$ has one), hand sizes 4--5, a bank of $8$ hint tokens that refill through discards, and $3$ lives. Hanabi-Lite's simplifications are: (i) fixed 2-player team, (ii) 3 colors $\times$ 3 ranks with a single copy of each card (no duplicate-management strategy), (iii) hand size 3, (iv) unlimited hints and a single life (no token-management strategy), (v) fixed rule-based partner (no partner learning or convention formation). The property we preserve from full Hanabi is the one that matters for SARL: the partner's decisions are driven by a model of what the agent will do next, so a more predictable agent produces more effective partner behavior.
+
+\TUsection{Agent Observation Encoding}
+\label{sec:app:hanabi_obs}
+
+The SARL agent's observation is an 18-dimensional float vector assembled each turn from the agent's perspective:
+\begin{itemize}
+    \item Dimensions $[0:9]$: partner's visible hand, $3$ cards $\times$ $3$ features per card ($\text{color\_id} / 2$, $\text{rank\_id} / 2$, $\text{playable flag}$, each in $[0, 1]$). A missing card fills its three features with zero.
+    \item Dimensions $[9:12]$: fireworks state, one dimension per color ($\text{next-needed rank} / 3$).
+    \item Dimensions $[12:15]$: hints received about the agent's own cards, one per hand slot ($\text{known\_color\_frac} \in [0, 1]$).
+    \item Dimensions $[15:17]$: game-state scalars ($\text{cards\_remaining} / 9$, $\text{score\_so\_far} / 9$).
+    \item Dimension $[17]$: normalized turn counter ($\text{turn} / \text{max\_turns}$).
+\end{itemize}
+The agent does not observe its own cards; the partner does, and implicitly communicates information through its choice of hint.
+
+\TUsection{Rule-Based Partner Policy}
+\label{sec:app:hanabi_partner}
+
+The partner follows a fixed hinting-then-playing policy that is deterministic given the observable state and a deterministic RNG seed for tie-breaking. On each partner turn, the partner iterates through its own hand positions in order and plays the first card that satisfies (1) the card is playable on the fireworks state and (2) the partner has received a hint about that hand slot (the partner's own ``$\text{known\_color\_frac}$'' exceeds $0.3$). If no such card is found, the partner iterates through the agent's hand positions and hints the first card that is playable; if the agent has no playable card, the partner hints a uniformly-random agent hand position. The partner thus benefits when the agent's hint-selection pattern is predictable: if the partner can anticipate which of its own cards the agent is about to indicate as playable, it can defer its own play and hint more efficiently, and if the partner can anticipate the agent's plays it can avoid colliding hint targets.
+
+\TUsection{SARL Setup for Hanabi-Lite}
+\label{sec:app:hanabi_sarl}
+
+\paragraph{Surrogate and reward.} The SARL surrogate is a DT-d4 (depth-4 decision tree) fit on pairs of the 18-dimensional observation and the 6-way action, refit every $10$ episodes on a rolling $500$-sample window. The SARL reward is applied per-step: the task reward is the per-step team-score delta (in $\{0, +1\}$ for successful plays, or $-1$ for a terminal failed play), and the SARL alignment term is $\lambda \cdot (2A - 1)$ with $A$ the rolling DT's in-sample accuracy. At $\lambda = 0$ the surrogate is not fit (alignment term has zero weight).
+
+\paragraph{Training and evaluation.} Each $(\lambda, \text{seed})$ cell trains a DQN agent for $1000$ episodes with $\epsilon$-greedy exploration decaying from $1.0$. Evaluation uses $200$ episodes with the learned policy fixed and $\epsilon = 0.05$ for mild exploration; the reported score in Table~\ref{tab:ch7:hanabi_results} is the mean team score over evaluation episodes, averaged across three seeds $\{0, 1, 2\}$.
+
+\paragraph{Interpretation.} The result that SAT-RL does not improve cooperation in Hanabi-Lite is discussed in Section~\ref{sec:ch7:hanabi_lite}. The short version: SARL's surrogate accuracy is computed against a DT-d4 over the agent's observations, whereas the partner's effective ``prediction'' is implicitly conditioned on the agent's \emph{plays} and \emph{hint choices} as seen from the partner's side of the table. These two prediction targets do not coincide, and SAT pressure reshapes the agent's policy toward patterns that satisfy the DT without improving cooperative behavior. A partner-aligned surrogate would be a natural next step, discussed as future work in Chapter~\ref{ch:conclusion}.

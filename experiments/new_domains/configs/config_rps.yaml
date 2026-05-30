@@ -1,0 +1,28 @@
+# Chapter 5: RPS — SARL configuration
+environment:
+  opponent_policy: "random"  # random | rock | paper | scissors | counter
+
+agent:
+  obs_dim: 6
+  action_dim: 3
+  lr: 1.0e-3
+  gamma: 0.99
+  batch_size: 64
+  memory_size: 5000
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.99
+
+training:
+  n_episodes: 500
+  surrogate_update_freq: 10
+  surrogate_window: 500
+
+evaluation:
+  n_episodes: 100
+  refit_freq: 10
+
+lambda_values: [-1.0, -0.75, -0.5, -0.3, -0.25, -0.1, 0.0, 0.1, 0.25, 0.3, 0.5, 0.75, 1.0]
+surrogate_type: "dt_d4"
+seeds: [0, 1, 2]
+seed: 42  # default single-run seed

@@ -1,0 +1,103 @@
+import warnings
+warnings.filterwarnings("ignore", category=FutureWarning)
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.optim as optim
+import random
+from .rl_agent import RLAgent
+from collections import deque
+
+class Actor(nn.Module):
+    def __init__(self, obs_dim, action_dim, max_action):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(obs_dim, 64), nn.ReLU(),
+            nn.Linear(64, 64), nn.ReLU(),
+            nn.Linear(64, action_dim), nn.Tanh()
+        )
+        self.max_action = max_action
+
+    def forward(self, x):
+        return self.max_action * self.net(x)
+
+class Critic(nn.Module):
+    def __init__(self, obs_dim, action_dim):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(obs_dim + action_dim, 64), nn.ReLU(),
+            nn.Linear(64, 64), nn.ReLU(),
+            nn.Linear(64, 1)
+        )
+
+    def forward(self, x, u):
+        return self.net(torch.cat([x, u], dim=1))
+
+class DDPGAgent(RLAgent):
+    def __init__(self, obs_dim=8, action_dim=2, max_action=1.0, lr=1e-3, gamma=0.99, tau=0.005, batch_size=64, memory_size=100000):
+        self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        self.actor = Actor(obs_dim, action_dim, max_action).to(self.device)
+        self.actor_target = Actor(obs_dim, action_dim, max_action).to(self.device)
+        self.actor_target.load_state_dict(self.actor.state_dict())
+        self.critic = Critic(obs_dim, action_dim).to(self.device)
+        self.critic_target = Critic(obs_dim, action_dim).to(self.device)
+        self.critic_target.load_state_dict(self.critic.state_dict())
+        self.actor_optimizer = optim.Adam(self.actor.parameters(), lr=lr)
+        self.critic_optimizer = optim.Adam(self.critic.parameters(), lr=lr)
+        self.memory = deque(maxlen=memory_size)
+        self.gamma = gamma
+        self.tau = tau
+        self.batch_size = batch_size
+        self.max_action = max_action
+
+    def select_action(self, obs, noise=0.1):
+        obs = torch.FloatTensor(np.array(obs)).unsqueeze(0).to(self.device)
+        action = self.actor(obs).cpu().data.numpy().flatten()
+        if noise > 0:
+            action = action + np.random.normal(0, noise, size=action.shape)
+        return np.clip(action, -self.max_action, self.max_action)
+
+    def store(self, transition):
+        self.memory.append(transition)
+
+    def update(self):
+        if len(self.memory) < self.batch_size:
+            return
+        batch = random.sample(self.memory, self.batch_size)
+        obs, actions, rewards, next_obs, dones = zip(*batch)
+        obs = torch.FloatTensor(np.array(obs)).to(self.device)
+        actions = torch.FloatTensor(np.array(actions)).to(self.device)
+        rewards = torch.FloatTensor(np.array(rewards)).unsqueeze(1).to(self.device)
+        next_obs = torch.FloatTensor(np.array(next_obs)).to(self.device)
+        dones = torch.FloatTensor(np.array(dones)).unsqueeze(1).to(self.device)
+        # Critic update
+        with torch.no_grad():
+            next_actions = self.actor_target(next_obs)
+            target_Q = self.critic_target(next_obs, next_actions)
+            target_Q = rewards + (1 - dones) * self.gamma * target_Q
+        current_Q = self.critic(obs, actions)
+        critic_loss = nn.MSELoss()(current_Q, target_Q)
+        self.critic_optimizer.zero_grad()
+        critic_loss.backward()
+        self.critic_optimizer.step()
+        # Actor update
+        actor_loss = -self.critic(obs, self.actor(obs)).mean()
+        self.actor_optimizer.zero_grad()
+        actor_loss.backward()
+        self.actor_optimizer.step()
+        # Target update
+        for param, target_param in zip(self.critic.parameters(), self.critic_target.parameters()):
+            target_param.data.copy_(self.tau * param.data + (1 - self.tau) * target_param.data)
+        for param, target_param in zip(self.actor.parameters(), self.actor_target.parameters()):
+            target_param.data.copy_(self.tau * param.data + (1 - self.tau) * target_param.data)
+
+    def save(self, path):
+        torch.save(self.actor.state_dict(), path)
+
+    def load(self, path):
+        self.actor.load_state_dict(torch.load(path, map_location=self.device))
+        self.actor.to(self.device)
+
+    def get_memory(self):
+        """Return the current memory as a list of transitions."""
+        return list(self.memory)

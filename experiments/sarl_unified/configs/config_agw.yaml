@@ -1,0 +1,19 @@
+# Chapter 3: SARL Unification — AGW configuration
+environment:
+  grid_size: 10
+  obstacle_probability: 0.15
+  max_steps_per_episode: 100
+
+training:
+  n_episodes: 1000
+  surrogate_update_freq: 10
+  surrogate_window: 500
+
+evaluation:
+  n_trials: 5
+  n_episodes_per_trial: 100
+  refit_freq: 10
+
+lambda_values: [-1.0, -0.75, -0.5, -0.3, -0.25, -0.1, 0.0, 0.1, 0.25, 0.3, 0.5, 0.75, 1.0]
+surrogate_keys: ["dt_d2", "dt_d4", "dt_d8", "rf_t10_d4", "lr", "bc"]
+seeds: [0, 1, 2]

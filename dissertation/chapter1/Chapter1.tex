@@ -1,0 +1,88 @@
+\TUchapter{Introduction}
+\label{ch:introduction}
+
+\TUsection{Motivation}
+\label{sec:ch1:motivation}
+
+Reinforcement learning agents deployed in real-world environments rarely operate in isolation. In adversarial domains, opponents observe an agent's behavior over time and adapt their strategies accordingly. In collaborative settings, partners infer an agent's intentions from its actions to coordinate joint plans. In safety-critical systems, human overseers monitor agent decisions to detect failures and intervene when necessary. In each of these contexts, the agent's \emph{predictability} (the degree to which its behavior can be modeled, anticipated, and exploited by others) is not a peripheral property but a central determinant of outcomes.
+
+Classical reinforcement learning treats predictability as a byproduct of optimization: an agent learns whatever policy maximizes cumulative reward, and its predictability is determined by that policy's structure rather than by any deliberate design. This approach is appropriate when the agent operates alone against a fixed environment, but it is insufficient when the agent shares the environment with observers whose responses depend on what they can infer about the agent's future actions.
+
+Consider a navigation agent operating against an adversary that places obstacles on its predicted path. If the agent is perfectly predictable, the adversary can intervene before every move, effectively caging it. If the agent becomes entirely unpredictable, it may navigate erratically and fail to reach its goal. The optimal policy lies somewhere between these extremes: predictable enough to maintain task-directed coherence, but unpredictable enough to prevent reliable adversarial exploitation. This is not a problem of optimization alone; it is a problem of designing the learning objective itself.
+
+This dynamic is well-established in deployed security systems. Stackelberg security games formalize exactly the predictability-robustness tradeoff: a defender commits to a patrol or coverage strategy, and an attacker observes the commitment and exploits any predictable pattern~\cite{tambe2011security}. Real-world applications such as airport checkpoint scheduling, coast guard patrols, and transit inspections demonstrate that predictable defenders are systematically outplayed by observation-equipped attackers, and that explicitly calibrated unpredictability improves security outcomes. The same structure arises whether the adversary reasons game-theoretically or learns a surrogate model from observation: exploitability scales with modelability.
+
+The tension between predictability and robustness arises across a broad spectrum of applications. Autonomous vehicles in mixed traffic should be legible to other drivers. Negotiating agents must signal credible commitments to cooperative partners while maintaining strategic opacity against adversarial counterparts. Cybersecurity agents defending live networks should pursue their defensive mission yet resist predictable patterns that attackers can exploit. In each case, the question concerns both what an agent should do and how predictable its behavior should be, and to whom.
+
+Existing work addresses parts of this problem. Adversarial robustness methods train agents against worst-case perturbations or adaptive adversaries, but they do not treat predictability itself as a controllable learning objective. Interpretable reinforcement learning methods produce policies that are easy to understand, but they treat interpretability as a fixed design goal rather than a tunable property. Multi-objective reinforcement learning methods allow agents to balance competing objectives, but they require that all objectives be specified exogenously and in advance.
+
+This dissertation introduces \emph{Surrogate-Augmented Reinforcement Learning} (SARL), a framework that treats policy \emph{modelability} as a first-class, learnable objective. Rather than accepting predictability as an emergent consequence of task optimization, SARL shapes it directly through a signed surrogate alignment parameter that governs how the agent's behavior relates to the predictions of an external surrogate model. By controlling this parameter, a designer can continuously tune agent behavior from strategic deception through neutrality to deliberate transparency, all within a single unified framework.
+
+\TUsection{Research Questions}
+
+This dissertation addresses four interconnected research questions:
+
+\begin{enumerate}
+    \item \textbf{Can policy modelability be controlled as a learning objective?} Is it possible to train reinforcement learning agents whose degree of predictability is governed by a continuous design parameter, while maintaining acceptable task performance at intermediate parameter values?
+
+    \item \textbf{What is the relationship between surrogate alignment and adaptive robustness?} When an agent is evaluated against an adversary that actively retrains its predictive model online, how does the alignment parameter affect exploitability? Is this relationship monotonic, or does an intermediate alignment value yield the most robust behavior?
+
+    \item \textbf{Does the surrogate family interact with alignment strength?} Different surrogate model families (shallow decision trees, deep trees, random forests, logistic regression, behavioral cloning) have different representational capacities. Does the training surrogate's complexity shape the agent's ability to achieve deceptive or transparent behavior?
+
+    \item \textbf{Does SARL extend across domains?} Do the behavioral patterns observed in a discrete navigation domain replicate in continuous pursuit-evasion, matrix games, and card game environments? Can the SARL objective support context-sensitive transparency in settings where the agent must infer whether its partner is cooperative or adversarial?
+\end{enumerate}
+
+These questions are empirically motivated: each is investigated through controlled experiments with multi-seed evaluation.
+
+\TUsection{Contributions}
+
+This dissertation makes the following primary contributions:
+
+\begin{enumerate}
+    \item \textbf{The SARL Framework.} We introduce a unified reward formulation that embeds a signed surrogate alignment parameter $\lambda \in [-1, 1]$ into the reinforcement learning objective:
+    \begin{equation}
+        R = (1 - |\lambda|) \cdot P + \lambda \cdot (2A - 1)
+        \label{eq:intro:sarl_reward}
+    \end{equation}
+    where $P \in \{-1, +1\}$ is the task performance signal and $A \in [0,1]$ is the surrogate's prediction accuracy. This is a clean linear interpolation: at $\lambda = 0$, the agent receives pure task reward; as $|\lambda| \to 1$, the modelability signal dominates and task reward diminishes proportionally. At the extreme $|\lambda| = 1$, the agent optimizes solely for modelability; this is by design, representing a behavioral anchor where predictability control fully governs the objective. Practitioners who require task performance should use intermediate $\lambda$ values. Negative $\lambda$ induces surrogate-augmented deception (SAD-RL); positive $\lambda$ induces surrogate-augmented transparency (SAT-RL). This formulation recovers existing surrogate-based deception methods as a special case while introducing bidirectional control within a single parameterized objective.
+
+    \item \textbf{The Adaptive Adversary Evaluation Protocol.} We develop an evaluation methodology in which a surrogate-based adversary retrains its predictive model online during testing, explicitly probing the relationship between policy structure and exploitability under sustained adversarial pressure. This protocol reveals properties of policies that are invisible to static modelability metrics.
+
+    \item \textbf{Non-Monotonic Robustness Under Adaptive Adversaries.} We empirically establish that robustness under adaptive exploitation is non-monotonic in surrogate alignment: both extreme deception ($\lambda = -1$) and extreme transparency ($\lambda = +1$) degrade task performance significantly relative to intermediate alignment values. Under matched conditions, SAD-RL at $\lambda = -0.25$ achieves the highest goal rate under out-of-distribution adaptive pressure, outperforming both adversarial-training and multi-objective entropy baselines (full results in Chapter~\ref{ch:core_results}). This establishes that surrogate-mediated deception produces a qualitatively distinct and empirically superior form of robustness compared to existing alternatives.
+
+    \item \textbf{Opponent-Agnostic Zero-Shot Robustness from Single-Agent Training.} We present promising evidence that SAD-RL agents trained in a static environment with \emph{no adversary present during training}, using a randomized-surrogate curriculum, achieve higher mean goal rate against fresh adaptive adversaries at evaluation than both the vanilla baseline and matched fixed-surrogate curriculum controls. The direction of the mean gap is consistent across two independent SAD cells, and the resulting reduction in surrogate accuracy under adaptive pressure is consistent with SARL shaping the learned policy toward reduced learnable regularity rather than a response tuned to one specific opponent (Chapter~\ref{ch:adaptive_modeling}, Section~\ref{sec:ch5:zero_shot}).
+
+    \item \textbf{Surrogate Depth as a Moderator.} We characterize how surrogate model complexity interacts with alignment strength during training. Shallow surrogates (e.g., decision trees of depth 2) preserve task performance across a wider range of alignment values, while deeper surrogates impose sharper performance cliffs. Surrogate capacity, rather than family structure alone, determines the collapse threshold. This interaction determines both the effective range of the SARL objective and the nature of policy failure at extreme alignment.
+
+    \item \textbf{Cross-Domain Extension.} We demonstrate SARL across seven domains: the Adversarial Grid World (discrete navigation), Sharks and Minnows (continuous pursuit-evasion with Dubins dynamics), Rock-Paper-Scissors (matrix game), Kuhn Poker (imperfect-information card game), Leduc Hold'em (multi-round card game with betting), and Friend-or-Foe Goal Navigation (FoFGN) in both discrete-grid and continuous-dynamics (Dubins) variants. Core behavioral patterns, including non-monotonic robustness and surrogate-depth effects, replicate across these structurally distinct settings, supporting the generality of the framework.
+
+    \item \textbf{Dynamic Context Switching.} We introduce a differentiable extension of the SARL reward and evaluate it in friend-or-foe settings inspired by the AI Safety Gridworlds~\cite{leike2017ai} and the pirate deception scenario of Lewis and Miller~\cite{lewis2023deceptive}. These experiments clarify a boundary condition for SARL's applicability: the framework adds value when the task reward is orthogonal to predictability, but is redundant when the task directly encodes the correct predictability incentive.
+\end{enumerate}
+
+\TUsection{Dissertation Overview}
+
+The remainder of this dissertation is organized as follows.
+
+\textbf{Chapter~\ref{ch:background}: Background and Related Work} reviews the technical foundations and positions SARL within the broader literature on reinforcement learning, surrogate modeling, opponent modeling, adversarial robustness, multi-objective RL, deception, game theory, and AI safety. All related work for the dissertation is consolidated here.
+
+\textbf{Chapter~\ref{ch:sad_rl}: The SARL Framework} presents the complete methodology: the unified reward formulation, surrogate observer families, experimental environments (AGW, SaM, and additional domains), training and evaluation protocols, and baseline methods (RARL, MORL, Vanilla DQN). This chapter serves as the single reference for all experimental infrastructure used in subsequent chapters.
+
+\textbf{Chapter~\ref{ch:core_results}: Core Empirical Evaluation} reports the initial SAD-RL findings in AGW and SaM, extends to the full SARL spectrum ($\lambda \in [-1,1]$), presents the non-monotonic robustness finding under adaptive adversaries, and compares SARL against RARL and MORL baselines.
+
+\textbf{Chapter~\ref{ch:adaptive_modeling}: Adaptive Modeling Pressure and Robustness} extends the evaluation with matched-condition RARL comparisons, curriculum $\lambda$ training (revealing the SAD/SAT asymmetry), and zero-shot adversarial robustness from single-agent training with randomized surrogates.
+
+\textbf{Chapter~\ref{ch:benchmarking}: Surrogate Family Analysis} presents the cross-surrogate comparison across six surrogate families, characterizing how observer capacity interacts with alignment strength. It identifies the surrogate-depth cliff and the capacity ordering inversion between SAD and SAT.
+
+\textbf{Chapter~\ref{ch:domain_generalization}: Cross-Domain Extension and Dynamic Context Switching} extends SARL to Rock-Paper-Scissors, Kuhn Poker, Leduc Hold'em, the Continuous FoFGN environment, and Hanabi-Lite, testing cross-domain extension. It also presents the Friend-or-Foe context-switching architecture and identifies task-predictability entanglement as the key structural property governing SARL effect magnitude.
+
+\textbf{Chapter~\ref{ch:governance}: Governance and Institutional Implications} discusses the governance implications of controllable policy opacity, including applications in safety-critical systems, regulatory contexts, and human-AI teaming.
+
+\textbf{Chapter~\ref{ch:conclusion}: Conclusions} restates the contributions, synthesizes findings across all experimental chapters, discusses limitations, and consolidates directions for future work.
+
+\TUsection{Notation and Conventions}
+
+Throughout this dissertation, we use the following notation unless otherwise specified. $\pi_\theta(a \mid s)$ denotes the agent's policy, parameterized by $\theta$, mapping states $s \in \mathcal{S}$ to distributions over actions $a \in \mathcal{A}$, where $\mathcal{S}$ is the state space and $\mathcal{A}$ is the action space. $\hat{\pi}_\psi$ denotes the surrogate model's approximation of the agent's policy, parameterized by $\psi$ and fitted from observed interaction data. $A(s) = \Pr[\hat{\pi}_\psi(s) = \pi_\theta(s)]$, the probability that the surrogate's prediction matches the agent's action at state $s$, generalized to $A = \mathbb{E}_{s \sim d_{\pi_\theta}}[A(s)]$, where $d_{\pi_\theta}$ is the state-visitation distribution induced by $\pi_\theta$. For continuous action spaces, accuracy is defined using an $\varepsilon$-tolerance: $A(s) = \mathbf{1}[\lVert\hat{\pi}_\psi(s) - \pi_\theta(s)\rVert_\infty \leq \varepsilon]$, where $\mathbf{1}[\cdot]$ is the indicator function, equal to one when the condition holds and zero otherwise. We use calligraphic letters ($\mathcal{S}, \mathcal{A}$) for sets and plain letters ($A$) for scalars throughout, so the action set $\mathcal{A}$ and the surrogate accuracy scalar $A$ are kept distinct by font. The same convention separates the calligraphic replay buffer $\mathcal{B}_e$ introduced in Chapter~\ref{ch:sarl_framework} from the plain arena-boundary length $B$ used in the continuous-domain experiments of Section~\ref{sec:ch3:sam}. A complete symbol list appears in the Nomenclature section at the end of the dissertation.
+
+The alignment parameter $\lambda \in [-1, 1]$ governs the direction and magnitude of surrogate shaping. We write $\lambda < 0$ for deceptive alignment (SAD-RL), $\lambda > 0$ for transparent alignment (SAT-RL), and $\lambda = 0$ for the neutral task-only baseline.
+
+All empirical results report means and standard deviations computed over a minimum of three independent training seeds unless otherwise noted. Evaluation is conducted with a fixed set of held-out random seeds disjoint from training seeds, ensuring reproducibility.

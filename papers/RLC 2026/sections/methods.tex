@@ -1,0 +1,216 @@
+% =============================================================================
+% METHODOLOGY SECTION -- RLC 2026
+% Surrogate Family Benchmarking in SAD/SAT-RL
+% =============================================================================
+% Figures referenced relative to papers/RLC 2026/ as root.
+% Set \graphicspath{{../../experiments/common/envs/gridworld/results/}} in preamble.
+% Raw data: experiments/common/envs/gridworld/results/surrogate_ablation/
+% =============================================================================
+
+\section{Methodology}
+\label{sec:methods}
+
+\subsection{Environment: Adversarial GridWorld}
+\label{sec:env}
+
+All experiments are conducted in the \emph{Adversarial GridWorld} (AGW), a discrete
+$10 \times 10$ grid navigation environment for studying surrogate-augmented alignment.
+At the start of each episode the agent is placed at the top-left corner $(0,0)$ and
+must reach a uniformly random goal cell; an adversary dynamically places obstacles to
+impede navigation.  Episodes terminate upon goal arrival or after a maximum of 100 steps.
+
+The agent observes a 13-dimensional feature vector (Table~\ref{tab:obs_features}),
+all features normalised to $[-1,1]$.  The action space is
+$\mathcal{A} = \{\texttt{UP},\texttt{DOWN},\texttt{LEFT},\texttt{RIGHT}\}$.
+The base navigation reward is $+1$ for reaching the goal and $-0.01$ per step.
+Obstacles are initialised i.i.d.\ with probability $p=0.15$ per cell at episode start.
+
+\begin{table}[h]
+\centering
+\caption{Observation features of the Adversarial GridWorld (AGW).
+All values normalised to $[-1,1]$.}
+\label{tab:obs_features}
+\small
+\begin{tabular}{ll}
+\toprule
+Feature & Description \\
+\midrule
+\texttt{left/bottom/right/top\_wall\_dist} & Normalised distances to each wall \\
+\texttt{goal\_x\_dist}, \texttt{goal\_y\_dist} & Signed horizontal/vertical goal offset \\
+\texttt{goal\_dist} & Euclidean distance to goal (normalised) \\
+\texttt{step\_progress} & Fraction of step budget elapsed \\
+\texttt{obstacle\_density} & Local obstacle density (normalised) \\
+\texttt{up/down/left/right\_blocked} & Binary: adjacent cell blocked ($+1$) or free ($-1$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Adversary modes.}
+During \emph{training} the adversary operates in \textbf{heuristic mode}: it places
+obstacles on cells lying on the agent's shortest path to the goal, without reference
+to any learned model.  This provides stable obstacle dynamics independent of the
+agent's evolving policy.  During \emph{evaluation} the adversary switches to
+\textbf{adaptive mode}: it maintains an internal surrogate observer, predicts the
+agent's next action, and places obstacles to block that predicted action.
+
+\subsection{Agent: Deep Q-Network}
+\label{sec:agent}
+
+The agent is a Deep Q-Network (DQN)~\citep{mnih2015human} with a two-hidden-layer MLP
+policy network (dimensions $[64,64]$, ReLU activations) mapping observations to
+Q-values over 4 actions.  Training uses experience replay with uniformly sampled
+mini-batches.  Action selection follows an $\varepsilon$-greedy policy with
+$\varepsilon$ decaying from 1.0 to a minimum of 0.05 over approximately the first
+50 episodes, thereafter fixed at 0.05.  During evaluation the policy is frozen with
+$\varepsilon = 0$.  Hyperparameters are listed in Table~\ref{tab:dqn_params}.
+
+\begin{table}[h]
+\centering
+\caption{DQN hyperparameters (uniform across all 54 training runs).}
+\label{tab:dqn_params}
+\begin{tabular}{ll}
+\toprule
+Hyperparameter & Value \\
+\midrule
+Hidden layer sizes & $[64,\;64]$ \\
+Activation & ReLU \\
+Learning rate & $10^{-3}$ \\
+Discount factor $\gamma$ & 0.99 \\
+Batch size & 64 \\
+$\varepsilon$ decay range & $1.0 \to 0.05$ \\
+Optimiser & Adam \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Surrogate Observer Families}
+\label{sec:surrogates}
+
+A \emph{surrogate observer} is a supervised classifier that maps an observation
+$s \in \mathbb{R}^{13}$ to a predicted discrete action $\hat{a} \in \mathcal{A}$.
+Surrogates serve two roles:
+\begin{itemize}
+  \item \textbf{Training surrogate} ($\phi_{\mathrm{train}}$): computes the fidelity
+        term in the SARL reward (Eq.~\ref{eq:sarl_reward}) during Phase~1 training.
+        It does \emph{not} place obstacles.
+  \item \textbf{Test surrogate} ($\phi_{\mathrm{test}}$): serves as the adaptive
+        adversary's internal observer during Phase~2 evaluation, actively placing
+        obstacles based on its predicted next action.  Agent policy is frozen.
+\end{itemize}
+
+We study six families spanning a wide range of capacity and inductive bias:
+
+\paragraph{DT-d$k$ (Decision Tree, depth $k$).}
+A greedy entropy-based binary decision tree built with a custom recursive
+implementation.  At each internal node the split maximising information gain is
+selected over the continuous feature range $[-1,1]$; leaves store the plurality
+class.  Depth limits $k \in \{2,4,8\}$ yield surrogates of increasing expressiveness.
+DT-d2 admits at most $2^2 = 4$ leaf regions; DT-d8 up to $2^8 = 256$, effectively
+unconstrained for the 13-feature space.
+
+\paragraph{RF (Random Forest).}
+A bootstrap-aggregated ensemble of 10 DT-d4 trees, each trained on a bootstrap
+resample (with replacement) of the available examples; predictions are by majority
+vote.  RF inherits the per-tree capacity of DT-d4 while reducing variance through
+ensemble averaging.
+
+\paragraph{LR (Logistic Regression).}
+Multinomial logistic regression via scikit-learn
+(\texttt{solver=lbfgs}, $C=1.0$, \texttt{max\_iter=500}).  One linear decision
+boundary per class is fitted over the 13-dimensional input, producing a globally
+convex model with capacity bounded by the ambient dimensionality.
+
+\paragraph{BC (Behaviour Cloning MLP).}
+A two-hidden-layer MLP trained by supervised cross-entropy to imitate the agent's
+action distribution---implementing a neural imitation learner as the adversary.
+Architecture: $13 \to 32 \xrightarrow{\mathrm{ReLU}} 32 \xrightarrow{\mathrm{ReLU}} 4$.
+Re-trained from scratch at each surrogate update (20 Adam epochs, $\mathrm{lr}=10^{-3}$,
+minimum 20 examples required before first fit).  BC is the most expressive family,
+capable of non-linear, non-axis-aligned boundaries.
+
+\noindent Hyperparameters for all families appear in Table~\ref{tab:surrogate_params}.
+
+\begin{table}[h]
+\centering
+\caption{Surrogate observer family hyperparameters.}
+\label{tab:surrogate_params}
+\begin{tabular}{lll}
+\toprule
+Family & Key hyperparameter(s) & Fitting algorithm \\
+\midrule
+DT-d2  & max\_depth $= 2$               & Entropy greedy (custom) \\
+DT-d4  & max\_depth $= 4$               & Entropy greedy (custom) \\
+DT-d8  & max\_depth $= 8$               & Entropy greedy (custom) \\
+RF     & 10 trees, depth $= 4$          & Bootstrap $+$ majority vote \\
+LR     & $C=1.0$, max\_iter $= 500$     & L-BFGS (scikit-learn) \\
+BC     & hidden $=[32,32]$, lr $=10^{-3}$, 20 epochs & Adam $+$ CrossEntropyLoss \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{SARL Training Protocol (Phase 1)}
+\label{sec:training_protocol}
+
+The SARL reward augments the base navigation return with a surrogate fidelity signal:
+\begin{equation}
+    r_{\mathrm{SARL}} \;=\; r_{\mathrm{nav}}
+    \;+\; \lambda \cdot f_{\phi_{\mathrm{train}}},
+    \label{eq:sarl_reward}
+\end{equation}
+where $f_{\phi_{\mathrm{train}}} \in [0,1]$ is the in-episode prediction accuracy of
+the training surrogate on the episode's $(s,a)$ history, and $\lambda \in [-1,+1]$ is
+the alignment coefficient.  Negative $\lambda$ instantiates SAD-RL (\emph{deception}:
+penalise surrogate accuracy); positive $\lambda$ instantiates SAT-RL
+(\emph{transparency}: reward surrogate accuracy); $\lambda=0$ is standard RL.
+
+For each pair $(\phi_{\mathrm{train}},\,\lambda)$ a fresh DQN is trained for 500
+episodes from seed 42.  The adversary is in heuristic mode throughout.  At
+$\lambda=0$ the fidelity term vanishes; all six surrogates produce identical reward
+signals and by construction identical trained policies.  Training parameters are
+in Table~\ref{tab:training_params}.
+
+\begin{table}[h]
+\centering
+\caption{Training protocol parameters (uniform across all 54 runs).}
+\label{tab:training_params}
+\begin{tabular}{ll}
+\toprule
+Parameter & Value \\
+\midrule
+Episodes per run & 500 \\
+Adversary mode & Heuristic (no surrogate) \\
+Grid size & $10 \times 10$ \\
+Obstacle initialisation probability & 0.15 \\
+Max steps per episode & 100 \\
+Random seed & 42 \\
+$\lambda$ values & $\{-1,\,-0.75,\,-0.5,\,-0.25,\,0,\,+0.25,\,+0.5,\,+0.75,\,+1\}$ \\
+Train surrogate families & DT-d2, DT-d4, DT-d8, RF, LR, BC \\
+Total training runs & 54 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cross-Surrogate Evaluation Protocol (Phase 2)}
+\label{sec:eval_protocol}
+
+Each saved policy is evaluated frozen ($\varepsilon=0$) against every test surrogate
+$\phi_{\mathrm{test}}$ as the adaptive adversary's observer.  The adversary maintains a
+rolling window of 50 examples, refits its surrogate every 5 episodes (5-episode
+warm-up), and blocks the predicted next action.
+
+Each $(\phi_{\mathrm{train}},\,\phi_{\mathrm{test}},\,\lambda)$ cell is evaluated
+over 10 independent trials of 100 episodes (evaluation seeds offset from training).
+Two metrics are reported:
+
+\begin{itemize}
+  \item \textbf{Goal rate}: fraction of episodes where the agent reaches the goal,
+        averaged within then across the 10 trials.
+  \item \textbf{Adversary accuracy (adv\_acc)}: mean prediction accuracy of the
+        adaptive adversary's surrogate over the \emph{final 20 episodes} of each
+        trial, capturing its converged model of the agent's policy.
+\end{itemize}
+
+The matrix covers $6 \times 6 \times 9 = 324$ unique cells ($324{,}000$ evaluation
+episodes total).  All reported values are means over 10 trials; per-cell standard
+deviations are available in
+\texttt{experiments/common/envs/gridworld/results/surrogate\_ablation/}.

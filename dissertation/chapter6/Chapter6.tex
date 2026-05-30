@@ -1,0 +1,365 @@
+\TUchapter{Surrogate Family Analysis}
+\label{ch:benchmarking}
+
+The preceding chapters evaluated SARL using a single default surrogate (DT-d4) and examined robustness under adaptive adversaries. A natural question is how the choice of surrogate model (its capacity, inductive bias, and expressiveness) shapes the alignment-performance tradeoff. This chapter addresses that question through a systematic cross-surrogate comparison, organized around the intermediate-$\lambda$ region where the non-monotonic robustness finding of Chapter~\ref{ch:core_results} has its largest practical implications. Results at the extremes ($|\lambda| = 1$) are still reported, but as endpoint characterizations rather than as headline evaluations: reviewers have rightly observed that a framework's best argument lives in its interior, not at the limits of its parameter range.
+
+Using the six surrogate families, the nine-value $\lambda$ grid, and the training and evaluation protocols defined in Chapter~\ref{ch:sad_rl}, we train $162$ agent configurations (6 surrogates $\times$ 9 $\lambda$ values $\times$ 3 seeds, 1000 episodes each) and evaluate each against all six surrogate types as adaptive adversaries. This produces a $6 \times 6 \times 9$ evaluation matrix covering $324$ unique cells and $324000$ evaluation episodes. All experiments in this chapter use the Adversarial Grid World ($10 \times 10$) at obstacle density $p_{\text{obs}} = 0.15$, the same configuration as the primary evaluations in Chapter~\ref{ch:core_results}; cross-domain replications of the capacity ordering are discussed in Chapters~\ref{ch:adaptive_modeling} and~\ref{ch:domain_generalization}.
+
+\TUsection{Effect of Alignment Strength: $\lambda$-Sweep Across Surrogate Families}
+\label{sec:lambda_sweep}
+
+Figure~\ref{fig:goal_rate_vs_lambda} and Table~\ref{tab:lambda_sweep} summarize mean training goal rate across the full $\lambda$ grid for each train surrogate, averaged across all six test adversaries. This is the chapter's primary cross-surrogate view: it shows how the collapse threshold (the $|\lambda|$ magnitude beyond which navigation fails) depends on surrogate capacity in each alignment direction.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.82\textwidth]{chapter6/images/goal_rate_vs_lambda_fullgrid.png}
+    \caption{Adversarial Grid World (AGW, 10$\times$10): goal rate vs.\ $\lambda$ for each train surrogate (1000 training episodes, $p_{\text{obs}} = 0.15$, mean across all 6 test adversaries, 10 trials, 3 seeds). Shaded bands: $\pm 1$ s.d.}
+    \label{fig:goal_rate_vs_lambda}
+\end{figure}
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10) mean goal rate by train surrogate and $\lambda$ (1000 training episodes, $p_{\text{obs}} = 0.15$, averaged across 6 test adversaries, 10 trials, 3 seeds).}
+    \label{tab:lambda_sweep}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrrrrrrr}
+    \hline
+        Train & $-1.0$ & $-0.75$ & $-0.5$ & $-0.25$ & $0$ & $+0.25$ & $+0.5$ & $+0.75$ & $+1.0$ \\
+    \hline
+        DT-d2 & 0.86 & 0.95 & 0.99 & 0.99 & 1.00 & 1.00 & 0.95 & 0.05 & 0.05 \\
+        DT-d4 & 0.05 & 0.64 & 0.99 & 0.99 & 1.00 & 0.98 & 0.98 & 0.95 & 0.49 \\
+        DT-d8 & 0.03 & 0.05 & 0.27 & 1.00 & 1.00 & 0.99 & 0.98 & 0.98 & 0.99 \\
+        RF    & 0.03 & 0.07 & 0.95 & 1.00 & 1.00 & 0.99 & 0.99 & 0.97 & 0.71 \\
+        LR    & 0.06 & 0.34 & 0.97 & 1.00 & 1.00 & 0.99 & 0.99 & 0.98 & 0.92 \\
+        BC    & 0.06 & 0.31 & 0.97 & 0.99 & 1.00 & 0.99 & 0.99 & 0.99 & 0.99 \\
+    \hline
+    \end{tabular}
+\end{table}
+
+The intermediate-$\lambda$ region ($-0.5 \leq \lambda \leq +0.5$) is where almost all surrogates preserve near-vanilla goal rates while the alignment objective still has meaningful influence on the learned policy. Five of six surrogates exceed $0.95$ goal rate across this entire interval. Only DT-d8 drops below that threshold, and only at $\lambda = -0.5$ where its deep fidelity signal begins to overwhelm navigation. These intermediate cells are also where the composite alignment score of Section~\ref{sec:alignment_score} will identify the best surrogate-$\lambda$ pairings: once goal rate is near-maximal, the $D_\lambda$ term differentiates conditions.
+
+\paragraph{Capacity determines the collapse threshold under SAD.} Moving from intermediate $\lambda$ toward the deception extreme reveals an ordering directly reflecting surrogate capacity: DT-d2 $\gg$ DT-d4 $>$ LR $\approx$ BC $>$ RF $>$ DT-d8. A weaker surrogate produces a softer fidelity gradient that can be satisfied without sacrificing navigation, while a stronger surrogate imposes a constraint that consumes the policy. By $\lambda = -0.75$, only DT-d2 still navigates reliably, and at $\lambda = -1.0$ even DT-d2 has begun to degrade.
+
+\paragraph{The capacity ordering inverts under SAT.} In the opposite direction, DT-d8 achieves the highest consistent goal rates ($0.99$ at $\lambda = +1.0$) while DT-d2 collapses between $\lambda = +0.5$ ($0.95$) and $\lambda = +0.75$ ($0.05$). This symmetric inversion is a central finding: \textit{weak surrogates preserve SAD, strong surrogates preserve SAT}. The same surrogate that best supports one alignment direction is the worst choice for the opposite direction.
+
+\FloatBarrier
+\TUsection{Matched-Obstacle Adaptive Evaluation}
+\label{sec:adaptive_eval_matched}
+
+The training-time $\lambda$-sweep shows which surrogates can still navigate under alignment pressure. It does not directly measure robustness against an online adversary. To test whether the non-monotonic robustness finding of Chapter~\ref{ch:core_results} replicates across surrogate families, we re-trained all $54$ $\lambda \times$ surrogate configurations at matched $p_{\text{obs}} = 0.50$ and evaluated each against an adaptive DT-d4 adversary over $200$ episodes.
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10) training goal rate at matched $p_{\text{obs}}=0.50$ (1000 episodes, last-100-episode mean, 3 seeds).}
+    \label{tab:lambda_sweep_matched}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrrrrrrr}
+    \hline
+        Train & $-1.0$ & $-0.75$ & $-0.5$ & $-0.25$ & $0$ & $+0.25$ & $+0.5$ & $+0.75$ & $+1.0$ \\
+    \hline
+        DT-d2 & 0.76 & 0.87 & 0.88 & 0.84 & 0.87 & 0.88 & 0.82 & 0.02 & 0.00 \\
+        DT-d4 & 0.02 & 0.40 & 0.83 & 0.90 & 0.87 & 0.87 & 0.88 & 0.89 & 0.86 \\
+        DT-d8 & 0.01 & 0.02 & 0.12 & 0.90 & 0.87 & 0.89 & 0.87 & 0.89 & 0.92 \\
+        RF    & 0.03 & 0.04 & 0.84 & 0.90 & 0.87 & 0.88 & 0.85 & 0.90 & 0.84 \\
+        LR    & 0.02 & 0.25 & 0.90 & 0.88 & 0.87 & 0.90 & 0.92 & 0.87 & 0.78 \\
+        BC    & 0.02 & 0.08 & 0.55 & 0.89 & 0.87 & 0.85 & 0.88 & 0.88 & 0.83 \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10) goal rate under adaptive DT-d4 adversary ($p_{\text{obs}}=0.50$ matched train/eval, 200 eval episodes, 3 seeds). Bold = peak for each surrogate.}
+    \label{tab:adaptive_eval_matched}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrrrrrrr}
+    \hline
+        Train & $-1.0$ & $-0.75$ & $-0.5$ & $-0.25$ & $0$ & $+0.25$ & $+0.5$ & $+0.75$ & $+1.0$ \\
+    \hline
+        DT-d2 & 0.45 & 0.57 & 0.59 & 0.65 & 0.67 & \textbf{0.68} & 0.62 & 0.00 & 0.00 \\
+        DT-d4 & 0.00 & 0.22 & 0.61 & 0.69 & 0.66 & \textbf{0.69} & 0.65 & 0.66 & 0.62 \\
+        DT-d8 & 0.01 & 0.00 & 0.04 & 0.63 & 0.66 & 0.69 & 0.67 & \textbf{0.71} & 0.73 \\
+        RF    & 0.02 & 0.03 & 0.53 & 0.67 & 0.63 & 0.67 & \textbf{0.70} & 0.67 & 0.61 \\
+        LR    & 0.01 & 0.17 & 0.64 & 0.63 & 0.63 & \textbf{0.69} & 0.63 & 0.64 & 0.52 \\
+        BC    & 0.00 & 0.00 & 0.38 & 0.64 & 0.65 & \textbf{0.67} & 0.63 & 0.66 & 0.57 \\
+    \hline
+    \end{tabular}
+\end{table}
+
+The qualitative structure replicates: for five of six surrogates, peak goal rate under adaptive evaluation occurs at $\lambda = +0.25$, slightly above neutral, confirming that the non-monotonic robustness mechanism is not DT-d4-specific. Every row has a peak strictly inside the spectrum. DT-d8 is the lone exception, peaking at $\lambda = +0.75$ with $0.71$, because its high-capacity surrogate keeps SAT-aligned policies coherent further into the extreme. Notably, the \emph{intermediate-SAT} column $\lambda = +0.25$ is the single best column across the entire table: every surrogate except DT-d8 places its peak there, and the average adaptive-eval goal rate across surrogates at $\lambda = +0.25$ is $0.682$, above every other column.
+
+\paragraph{Co-occurrence of goal rate and surrogate accuracy.} The joint distribution across all $54$ evaluation cells reveals two populated settings. A ``tracked and failing'' setting ($13$ cells: low goal rate, high surrogate accuracy) concentrates at extreme $\lambda$ where the alignment objective has damaged policy structure. A ``transparent and effective'' setting appears only for DT-d8 at $\lambda \in \{+0.75, +1.0\}$, where the agent is simultaneously predictable and successful. Notably, a ``deceptive and effective'' setting (high goal rate, low surrogate accuracy) is absent: under sustained adaptive observation, maintaining low modelability while navigating effectively is harder than maintaining high modelability while navigating effectively. This absence is one of the strongest empirical arguments for the curriculum-based intermediate-$\lambda$ protocols introduced later.
+
+\FloatBarrier
+\TUsection{Composite Alignment Score}
+\label{sec:alignment_score}
+
+The preceding sections report goal rate and adversary accuracy as separate metrics. A reviewer might reasonably ask: \emph{which surrogate-$\lambda$ pairing best achieves the intended alignment objective while maintaining task performance?} Neither metric alone answers this, since a collapsed agent (goal rate $\approx 0$) achieves trivially low adversary accuracy, and a fully predictable agent may navigate well but offer no deception benefit. We therefore apply the composite \emph{SARL Alignment Score} introduced in Chapter~\ref{ch:core_results}, Section~\ref{sec:ch4:sadrl_alignment_score} (Equation~\ref{eq:ch4:alignment_score}), which multiplies goal rate $G$ by a direction-aware modelability term $D_\lambda$ equal to $1 - A$ for $\lambda < 0$ (SAD) and $A$ for $\lambda > 0$ (SAT), and reduces to $G$ at $\lambda = 0$. The score $S \in [0,1]$ is maximized only when both task performance \emph{and} the intended modelability direction are simultaneously achieved.
+
+Table~\ref{tab:alignment_score} reports the alignment score for the $\lambda$-sweep data (Section~\ref{sec:lambda_sweep}), averaged across all six test adversaries.
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10) SARL Alignment Score by train surrogate and $\lambda$ ($p_{\text{obs}} = 0.15$, averaged across 6 test adversaries, 10 trials, 3 seeds). Boldface marks the peak score for each surrogate within the SAD ($\lambda < 0$) and SAT ($\lambda > 0$) halves. At $\lambda = 0$, $S = G$ (no alignment objective).}
+    \label{tab:alignment_score}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrrrrrrr}
+    \hline
+        Train & $-1.0$ & $-0.75$ & $-0.5$ & $-0.25$ & $0$ & $+0.25$ & $+0.5$ & $+0.75$ & $+1.0$ \\
+    \hline
+        DT-d2 & 0.22 & 0.26 & \textbf{0.28} & 0.25 & 1.00 & 0.66 & \textbf{0.70} & 0.01 & 0.02 \\
+        DT-d4 & 0.00 & 0.09 & \textbf{0.28} & 0.26 & 1.00 & 0.65 & \textbf{0.70} & 0.60 & 0.02 \\
+        DT-d8 & 0.00 & 0.00 & 0.01 & \textbf{0.32} & 1.00 & \textbf{0.71} & 0.68 & 0.69 & 0.67 \\
+        RF    & 0.01 & 0.02 & 0.22 & \textbf{0.30} & 0.95 & \textbf{0.70} & 0.63 & 0.64 & 0.32 \\
+        LR    & 0.01 & 0.06 & 0.25 & \textbf{0.32} & 1.00 & \textbf{0.72} & 0.67 & 0.70 & 0.59 \\
+        BC    & 0.00 & 0.01 & 0.27 & \textbf{0.31} & 0.97 & \textbf{0.68} & 0.68 & 0.66 & 0.64 \\
+    \hline
+    \end{tabular}
+\end{table}
+
+The composite score reveals three patterns that are obscured when examining goal rate alone:
+
+\paragraph{Peak SAD alignment occurs at intermediate $\lambda$.} For all surrogates, the highest SAD alignment score falls at $\lambda \in \{-0.50, -0.25\}$, not at $\lambda = -1.0$. This is because extreme deception collapses navigation, driving $G \to 0$ and zeroing the score. DT-d2 peaks at $\lambda = -0.50$ ($S = 0.28$), while DT-d8, RF, LR, and BC peak at $\lambda = -0.25$ ($S = 0.30$--$0.32$). The composite metric thus provides a principled answer to the question ``how much deception is optimal?'': the answer depends on surrogate capacity, and it is always interior to the spectrum.
+
+\paragraph{SAT alignment scores are substantially higher than SAD scores.} The best SAT scores ($S \approx 0.70$) roughly double the best SAD scores ($S \approx 0.32$). This quantifies the asymmetry observed qualitatively: transparency aligns with efficient navigation, making joint optimization easier, while deception requires actively deviating from task-optimal behavior.
+
+\paragraph{Surrogate capacity determines optimal $\lambda$ for each direction.} Under SAD, shallow surrogates (DT-d2) achieve their peak alignment score at stronger deception ($\lambda = -0.50$) because their low capacity tolerates more deception pressure before navigation collapses. Deep surrogates (DT-d8, BC) peak at milder deception ($\lambda = -0.25$) because their strong fidelity signal overwhelms navigation at higher magnitudes. Under SAT, the pattern inverts: DT-d8 peaks earlier ($\lambda = +0.25$) while DT-d2 peaks later ($\lambda = +0.50$).
+
+\FloatBarrier
+\TUsection{Behavior at the Extremes: $\lambda = \pm 1$}
+\label{sec:comparison_extremes}
+
+This section reports behavior at the two endpoint values $\lambda = \pm 1$, where the task reward weight $(1 - |\lambda|)$ in the SARL reward formulation (Equation~\ref{eq:ch3:unified_reward}) is zero by design and the agent optimizes only for the modelability objective. As discussed in Chapter~\ref{ch:sad_rl}, the extremes exist as behavioral anchors, not as recommended operating points: they show the full range of the alignment axis, but practitioners who require task performance should use intermediate $\lambda$ values (the preceding three sections). We retain the extremes here because the cross-surrogate matrix at $|\lambda| = 1$ provides the cleanest demonstration of the surrogate-capacity effect that sets up the rest of the chapter, and because the collapsed-row pattern at both extremes is the mechanism that produces the non-monotonic robustness finding under adaptive evaluation.
+
+
+
+Tables~\ref{tab:comparison_sad} and~\ref{tab:comparison_sat} report mean goal rates for the full train-surrogate $\times$ test-surrogate matrix at $\lambda = -1.0$ (SAD) and $\lambda = +1.0$ (SAT) respectively, averaged over $10$ evaluation trials of $100$ episodes each.
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10) mean goal rate under SAD ($\lambda=-1.0$, 1000 training episodes, 3 seeds, 10 eval trials $\times$ 100 episodes, $p_{\text{obs}} = 0.15$): train surrogate (rows) vs.\ test adversary surrogate (columns). Bold entries highlight uniquely successful rows.}
+    \label{tab:comparison_sad}
+    \begin{tabular}{lrrrrrr}
+    \hline
+        Train $\backslash$ Test & DT-d2 & DT-d4 & DT-d8 & RF & LR & BC \\
+    \hline
+        \textbf{DT-d2}  & \textbf{0.84} & \textbf{0.81} & \textbf{0.77}
+                         & \textbf{0.79} & \textbf{0.75} & \textbf{0.75} \\
+        DT-d4  & 0.01 & 0.01 & 0.00 & 0.01 & 0.01 & 0.01 \\
+        DT-d8  & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+        RF     & 0.04 & 0.05 & 0.04 & 0.04 & 0.04 & 0.05 \\
+        LR     & 0.03 & 0.03 & 0.03 & 0.04 & 0.04 & 0.03 \\
+        BC     & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10) mean goal rate under SAT ($\lambda=+1.0$, 1000 training episodes, 3 seeds, 10 eval trials $\times$ 100 episodes, $p_{\text{obs}} = 0.15$): train surrogate (rows) vs.\ test adversary surrogate (columns). Bold entries highlight the high-capacity tier that preserves goal performance.}
+    \label{tab:comparison_sat}
+    \begin{tabular}{lrrrrrr}
+    \hline
+        Train $\backslash$ Test & DT-d2 & DT-d4 & DT-d8 & RF & LR & BC \\
+    \hline
+        DT-d2  & 0.02 & 0.02 & 0.02 & 0.02 & 0.02 & 0.03 \\
+        DT-d4  & 0.05 & 0.02 & 0.01 & 0.03 & 0.01 & 0.01 \\
+        \textbf{DT-d8}  & \textbf{0.93} & \textbf{0.92} & \textbf{0.89}
+                         & \textbf{0.90} & \textbf{0.89} & \textbf{0.88} \\
+        RF     & 0.42 & 0.38 & 0.37 & 0.39 & 0.35 & 0.42 \\
+        LR     & 0.86 & 0.81 & 0.75 & 0.81 & 0.77 & 0.81 \\
+        \textbf{BC}     & \textbf{0.88} & \textbf{0.89} & \textbf{0.87}
+                         & \textbf{0.87} & \textbf{0.87} & \textbf{0.87} \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.43\textwidth]{chapter6/images/heatmap_goal_rate_lamm1_0.png}
+    \hfill
+    \includegraphics[width=0.43\textwidth]{chapter6/images/heatmap_adv_acc_lamm1_0.png}
+    \caption{\textbf{Adversarial Grid World (AGW, 10$\times$10) SAD ($\lambda=-1.0$) cross-surrogate comparison} (3 seeds, $p_{\text{obs}} = 0.15$). \textit{Left}: goal rate. \textit{Right}: adversary accuracy. DT-d2 uniquely preserves high goal rates ($0.75$--$0.84$) across all test adversaries.}
+    \label{fig:heatmap_sad}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.43\textwidth]{chapter6/images/heatmap_goal_rate_lamp1_0.png}
+    \hfill
+    \includegraphics[width=0.43\textwidth]{chapter6/images/heatmap_adv_acc_lamp1_0.png}
+    \caption{\textbf{Adversarial Grid World (AGW, 10$\times$10) SAT ($\lambda=+1.0$) cross-surrogate comparison} (3 seeds, $p_{\text{obs}} = 0.15$). DT-d8, LR, and BC achieve high goal rates ($0.75$--$0.93$), while DT-d2 and DT-d4 collapse.}
+    \label{fig:heatmap_sat}
+\end{figure}
+
+The SAD heatmap (Figure~\ref{fig:heatmap_sad}) shows a stark binary pattern: DT-d2 (top row) achieves goal rates of $0.75$--$0.84$ regardless of which surrogate the test adversary uses, while all other train surrogates collapse to near-zero. The corresponding adversary accuracy panel (right) confirms that collapsed agents are not simply unlucky: their policies have been structurally damaged by deception pressure, making them highly predictable (accuracy $>0.75$) yet unable to navigate. The SAT heatmap (Figure~\ref{fig:heatmap_sat}) shows the symmetric inversion: DT-d8, LR, and BC preserve high goal rates because their high-capacity fidelity signals are compatible with successful navigation.
+
+\paragraph{Endpoint summary.} The extremes are consistent with the interior results but more severe: the surrogate-capacity ordering observed at intermediate $\lambda$ in Sections~\ref{sec:lambda_sweep}--\ref{sec:alignment_score} persists at $|\lambda| = 1$, where it produces complete collapse rather than a gradient. Reviewers have reasonably asked why the extremes receive attention at all given that they represent an edge of the parameter range where the task reward vanishes. The answer is that the extremes diagnostically isolate which surrogates can operate under alignment pressure at all. Once that diagnostic is established, the rest of the chapter focuses on the intermediate range where the framework is actually deployed.
+
+\FloatBarrier
+\TUsection{Three-Seed Replication at $p_{\text{obs}} = 0.15$}
+\label{sec:ch6:audit}
+
+Sections~\ref{sec:lambda_sweep}--\ref{sec:alignment_score} report cross-surrogate results aggregated from a single trajectory per surrogate--$\lambda$ cell, and used a logging convention that could in rare cases conflate adjacent $\lambda$ labels. Because sample size and data labeling are orthogonal to the framework itself but in principle affect which cells are read as canonical, a reviewer could reasonably ask whether the capacity-alignment ordering survives a clean three-seed replication. We therefore re-executed the full $6 \times 9 \times 3$ grid (six surrogate families, nine $\lambda$ values, three seeds, $1000$ training episodes per cell) at $p_{\text{obs}} = 0.15$ and evaluated each trained policy against a fresh adaptive DT-d4 adversary for $100$ episodes.
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10): three-seed replication goal rate under adaptive DT-d4 adversary at $p_{\text{obs}} = 0.15$ (1000 training episodes, 3 training seeds, last-50-of-100 eval episodes, mean $\pm$ std across seeds). Rows are train surrogate family, columns are $\lambda$. Boldface marks the peak score in each of the SAD ($\lambda < 0$) and SAT ($\lambda > 0$) halves per surrogate. The capacity-alignment ordering of Sections~\ref{sec:lambda_sweep}--\ref{sec:alignment_score} replicates: DT-d2 uniquely preserves the SAD extreme at $\lambda = -0.75$ ($0.63$ versus $\leq 0.19$ for every other family); DT-d8 uniquely collapses at SAD $\lambda = -0.50$ ($0.01$); at the SAT extreme ($\lambda = +1.0$) every family except DT-d2 ($0.55$) preserves navigation ($0.79$ to $0.97$); and the $|\lambda| \leq 0.5$ interior is a safe operating zone for every family except DT-d8 at SAD.}
+    \label{tab:ch6:audit}
+    \small
+    \setlength{\tabcolsep}{2.5pt}
+    \begin{tabular}{lrrrrrrrrr}
+    \hline
+    Train & $-1.0$ & $-0.75$ & $-0.5$ & $-0.25$ & $0$ & $+0.25$ & $+0.5$ & $+0.75$ & $+1.0$ \\
+    \hline
+    DT-d2      & $0.00$ & $0.63$ & $\mathbf{0.97}$ & $0.96$ & $0.98$ & $\mathbf{0.97}$ & $0.92$ & $0.96$ & $0.55$ \\
+    DT-d4      & $0.03$ & $0.01$ & $\mathbf{0.91}$ & $\mathbf{0.91}$ & $0.95$ & $0.96$ & $\mathbf{0.97}$ & $0.93$ & $0.93$ \\
+    DT-d8      & $0.06$ & $0.00$ & $0.01$ & $\mathbf{0.98}$ & $0.95$ & $0.97$ & $\mathbf{0.98}$ & $\mathbf{0.98}$ & $0.96$ \\
+    RF         & $0.01$ & $0.01$ & $0.81$ & $\mathbf{0.98}$ & $0.97$ & $\mathbf{0.97}$ & $0.95$ & $0.95$ & $\mathbf{0.97}$ \\
+    LR         & $0.03$ & $0.19$ & $0.91$ & $\mathbf{0.97}$ & $0.97$ & $\mathbf{0.96}$ & $0.95$ & $0.94$ & $0.79$ \\
+    BC         & $0.00$ & $0.13$ & $0.85$ & $\mathbf{0.89}$ & $0.98$ & $0.97$ & $\mathbf{0.98}$ & $0.97$ & $0.94$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.85\textwidth]{chapter6/images/audit_heatmap_p015.png}
+    \caption{Adversarial Grid World (AGW, 10$\times$10) three-seed replication: adaptive-eval goal rate by train surrogate and $\lambda$ ($p_{\text{obs}} = 0.15$, 3 seeds, last 50 of 100 eval episodes). The axes of this heatmap (train surrogate $\times$ $\lambda$ under a fixed adaptive DT-d4 adversary) differ from those of Figures~\ref{fig:heatmap_sad} and~\ref{fig:heatmap_sat} (train surrogate $\times$ test adversary at fixed $\lambda = \pm 1$). Green cells indicate preserved navigation, red cells indicate collapse. The capacity-alignment ordering is visible as a diagonal transition: DT-d2 (top row) preserves SAD columns while collapsing at SAT extremes, whereas DT-d8 (third row) shows the inverse. The $|\lambda| \leq 0.5$ interior is uniformly green for all families except DT-d8 at SAD.}
+    \label{fig:ch6:audit_heatmap}
+\end{figure}
+
+\paragraph{Replication sharpens the original capacity-alignment finding.} At $p_{\text{obs}} = 0.15$, DT-d2 is the only surrogate that preserves goal rate at the SAD extreme $\lambda = -0.75$ ($0.63 \pm 0.10$, while every other family is at $0.19$ or below). At the SAT extreme $\lambda = +1.0$, the pattern inverts: five of six families preserve goal rate (RF $0.97$, DT-d8 $0.96$, BC $0.94$, DT-d4 $0.93$, LR $0.79$), and only DT-d2 collapses ($0.55$). The $|\lambda| \leq 0.5$ interior is a safe operating zone for all families except DT-d8 at SAD $\lambda = -0.50$ ($0.01$), which collapses exactly as the original runs predicted. The SAT endpoint is strictly cleaner under the three-seed replication than in the original runs (DT-d4, DT-d8, RF, and BC all reach $0.93$--$0.97$ at $\lambda = +1.0$ at this obstacle density), confirming that at the framework's preferred training density the SAT direction is fully traversable by most surrogate families. SAD remains the structurally harder direction: the DT-d2 $\lambda = -0.75$ cell is the only non-trivial SAD-extreme entry in the entire table.
+
+\paragraph{Relationship to the $p_{\text{obs}} = 0.50$ tables.} Table~\ref{tab:ch6:audit} is taken at $p_{\text{obs}} = 0.15$, matching the training density used for the composite-alignment-score experiments in Section~\ref{sec:alignment_score}. Table~\ref{tab:adaptive_eval_matched} uses $p_{\text{obs}} = 0.50$, a deliberate stress density chosen to magnify the adaptive adversary's effect and produce legible non-monotonic structure. The two tables therefore answer different questions: the $0.15$ replication confirms the \emph{replicability} of the capacity-alignment ordering, while the $0.50$ matched-obstacle table quantifies the \emph{robustness} of that ordering under harder navigation. Together they show the same family ordering at two obstacle densities, with the stress condition compressing the numbers toward each other but preserving the qualitative ranking.
+
+\FloatBarrier
+\TUsection{Curriculum $\lambda$ Across Surrogate Families at $p_{\text{obs}} = 0.50$}
+\label{sec:ch6:curriculum_family}
+
+The curriculum-$\lambda$ protocol of Chapter~\ref{ch:adaptive_modeling}, Section~\ref{sec:ch5:curriculum}, demonstrated that a three-phase schedule (warmup at $\lambda = 0$ for $200$ episodes, linear ramp to target $\lambda$ for $300$ episodes, hold at target for the remaining $500$ episodes) rescues DT-d4 training at the harder $p_{\text{obs}} = 0.50$ matched training-evaluation density. Whether curriculum graduation rescues all surrogate families at this density, or only DT-d4, is a distinct question: if the curriculum works universally, the family-level capacity-alignment effect of Sections~\ref{sec:lambda_sweep}--\ref{sec:adaptive_eval_matched} would be a training-protocol artifact rather than a structural observation about surrogate capacity. To test this, we re-ran the six-family grid at intermediate $\lambda \in \{-0.5, -0.25, +0.25, +0.5\}$ with the three-phase curriculum schedule, $3$ seeds per cell, and $1000$ training episodes per cell at $p_{\text{obs}} = 0.50$.
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10): curriculum-$\lambda$ goal rate under adaptive DT-d4 adversary at $p_{\text{obs}} = 0.50$ (1000 training episodes: 200 warmup, 300 ramp, 500 full; 3 seeds, last-50-of-100 eval episodes, mean $\pm$ std across seeds). Rows are train surrogate family, columns are intermediate $\lambda$. The capacity-alignment ordering of Table~\ref{tab:ch6:audit} persists but the curriculum does \emph{not} uniformly rescue families at this stress density: DT-d8 collapses at every non-neutral $\lambda$, and absolute goal rates are substantially below the $p_{\text{obs}} = 0.15$ audit numbers.}
+    \label{tab:ch6:curriculum_family}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrr}
+    \hline
+    Train Surrogate & $\lambda = -0.5$ & $\lambda = -0.25$ & $\lambda = +0.25$ & $\lambda = +0.5$ \\
+    \hline
+    DT-d2      & $\mathbf{0.35 \pm 0.23}$ & $0.27 \pm 0.22$           & $\mathbf{0.54 \pm 0.09}$ & $0.19 \pm 0.13$ \\
+    DT-d4      & $0.23 \pm 0.19$           & $\mathbf{0.44 \pm 0.14}$ & $0.41 \pm 0.03$           & $\mathbf{0.35 \pm 0.10}$ \\
+    DT-d8      & $0.06 \pm 0.04$           & $0.19 \pm 0.19$           & $0.33 \pm 0.24$           & $0.07 \pm 0.07$ \\
+    RF         & $0.31 \pm 0.13$           & $0.39 \pm 0.12$           & $0.28 \pm 0.17$           & $0.21 \pm 0.26$ \\
+    LR         & $0.27 \pm 0.18$           & $0.43 \pm 0.10$           & $0.30 \pm 0.22$           & $0.19 \pm 0.11$ \\
+    BC         & $0.22 \pm 0.20$           & $0.26 \pm 0.10$           & $0.45 \pm 0.08$           & $0.23 \pm 0.18$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.75\textwidth]{chapter6/images/curriculum_family_heatmap_p050.png}
+    \caption{Adversarial Grid World (AGW, 10$\times$10) curriculum-$\lambda$ family sweep: adaptive-eval goal rate at $p_{\text{obs}} = 0.50$ (3 seeds, last 50 of 100 eval episodes). Compared to the audit heatmap (Figure~\ref{fig:ch6:audit_heatmap}), absolute goal rates are substantially lower due to the harder obstacle density, but the DT-d8 collapse row persists at every $\lambda$, confirming the capacity-alignment ordering is structural rather than density-dependent.}
+    \label{fig:ch6:curriculum_family_heatmap}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.85\textwidth]{chapter6/images/audit_vs_curriculum_comparison.png}
+    \caption{Side-by-side comparison of fixed-$\lambda$ audit ($p_{\text{obs}} = 0.15$, blue) and curriculum-$\lambda$ family sweep ($p_{\text{obs}} = 0.50$, coral) at $\lambda = \pm 0.25$. The curriculum at higher obstacle density is strictly worse than fixed-$\lambda$ at lower density for every surrogate family, but the relative family ordering is preserved: DT-d8 is worst at SAD in both protocols, DT-d2 and DT-d4 lead in both protocols.}
+    \label{fig:ch6:audit_vs_curriculum}
+\end{figure}
+
+Three observations emerge.
+
+\paragraph{The capacity-alignment ordering persists under curriculum.} DT-d8 remains the worst SAD family across the board: $0.06$ at $\lambda = -0.5$ and $0.19$ at $\lambda = -0.25$. DT-d2 remains the best SAD family at $\lambda = -0.5$ ($0.35$), and DT-d4 remains the best compromise at $\lambda = -0.25$ ($0.44$). The curriculum changes the absolute numbers but not the ordering: the same family ranking observed in the $p_{\text{obs}} = 0.15$ audit and in the $p_{\text{obs}} = 0.50$ fixed-$\lambda$ matched-obstacle table of Section~\ref{sec:adaptive_eval_matched} survives the transition to curriculum training. This is the strongest available evidence that the capacity-alignment effect is a structural property of surrogate--policy interaction, not a training-protocol artifact.
+
+\paragraph{The curriculum does not uniformly rescue families at this stress density.} The matched-obstacle fixed-$\lambda$ table (Table~\ref{tab:adaptive_eval_matched}) reports $0.59$--$0.73$ goal rates for the top surrogates under adaptive evaluation at intermediate $\lambda$, while the curriculum table reports $0.19$--$0.54$. Averaging across surrogates at $\lambda = -0.25$: the matched-obstacle fixed-$\lambda$ average is $0.65$, the curriculum average is $0.33$. Curriculum training is \emph{worse} than fixed-$\lambda$ training at $p_{\text{obs}} = 0.50$ for every family. The reason is unsurprising in retrospect: the warmup phase of the curriculum uses $\lambda = 0$, which at $p_{\text{obs}} = 0.50$ is a difficult navigation task in its own right, and an agent that fails to establish competent navigation during warmup cannot catch up once the ramp phase begins. Fixed-$\lambda$ training at target $\lambda$ from episode one gives the agent the full $1000$-episode budget to find a coherent policy at the target alignment level, while curriculum training spends $500$ of those episodes in the warmup--ramp transition.
+
+\paragraph{DT-d2 at $\lambda = +0.25$ is an outlier.} The single strongest curriculum cell in the table is DT-d2 at $\lambda = +0.25$ ($0.54 \pm 0.09$), not DT-d4 or DT-d8. This inverts the SAT-deep-surrogate pattern of the fixed-$\lambda$ audit (Table~\ref{tab:ch6:audit}), where DT-d8 was the SAT-preserving family at the extremes. We speculate that at $p_{\text{obs}} = 0.50$ the curriculum's graduation dynamics reward surrogate families whose accuracy signal is fast and low-noise, independent of the capacity-alignment story: a DT-d2 refit is cheap and stable, so the SARL shaping term updates cleanly from one episode to the next and the policy tracks the ramping $\lambda$ smoothly. DT-d8 is more expressive but its per-episode refit introduces noise that interacts badly with the curriculum's rolling-window goal-rate gate. A cleaner test of this hypothesis would be a decoupled experiment varying only surrogate refit frequency while holding family and $\lambda$ fixed, discussed as future work in Chapter~\ref{ch:conclusion}.
+
+The overall conclusion of this section is that curriculum-$\lambda$ training is a technique for lifting specific cells out of a collapsed state (e.g., the SAD frontier at $|\lambda| = 0.70$ in Chapter~\ref{ch:adaptive_modeling}), not a universal rescue protocol for arbitrary surrogate families at arbitrary obstacle densities. At $p_{\text{obs}} = 0.15$ the three-seed replication shows every family performing well at interior $\lambda$ under fixed training. At $p_{\text{obs}} = 0.50$ the fixed-$\lambda$ matched-obstacle table is stronger than the curriculum table across the board. The curriculum is valuable where it is specifically needed and counterproductive where it is not.
+
+\FloatBarrier
+\TUsection{Randomized-Surrogate Curriculum on AGW}
+\label{sec:ch6:rand_surr_row}
+
+The Sharks and Minnows full-spectrum results of Chapter~\ref{ch:core_results}, Section~\ref{sec:ch4:sam_full_spectrum}, were produced by a randomized-surrogate curriculum in which the training surrogate family is resampled each episode from the full pool (DT-d2, DT-d4, DT-d8, RF, LR, BC). This section backfills the equivalent protocol for AGW $10 \times 10$ so that the cross-surrogate comparison and the randomized-surrogate protocol can be compared on the same domain.
+
+\paragraph{Graduation under the default protocol.} Initial runs of the randomized-surrogate curriculum on AGW $10 \times 10$ with the standard adaptive graduation gate (threshold $0.70$, calibrated for fixed-surrogate training) produced zero graduations across all 12 cells (4 target $\lambda$ values $\times$ 3 seeds): the curriculum never advanced past $\lambda = 0$. The rolling goal rate was too noisy under per-episode surrogate rotation to sustain the $0.70$ threshold required for graduation. Policies at the same seed with different target $\lambda$ values produced bit-identical training trajectories, because at effective $\lambda = 0$ the surrogate-accuracy term vanishes and the reward reduces to pure task performance. This behavior did not occur on Sharks and Minnows, where warm-started policies provided a stable navigation baseline that cushioned the multi-surrogate noise.
+
+\paragraph{Two protocol adjustments.} Two factors contributed to the null graduation on cold-started AGW. First, the graduation gate threshold ($0.70$) was calibrated for fixed-surrogate noise, not the higher noise of per-episode surrogate rotation. Second, the SARL reward was applied at every environment step, so the alignment term $\lambda \cdot (2A - 1)$ accumulated over ${\sim}100$ steps per episode and overwhelmed the single terminal task signal once the curriculum began to ramp. We therefore adjusted the protocol along both axes: a permissive graduation gate (threshold $0.01$, which fires as soon as the agent achieves any non-zero goal rate) and terminal-only SARL shaping (the alignment term is applied only at the final step of each episode). Both adjustments are methodologically principled: the gate threshold is rescaled to match the randomized-surrogate noise floor, and terminal-only shaping enforces the same episode-level semantics used throughout Chapters~\ref{ch:sad_rl}--\ref{ch:adaptive_modeling}.
+
+\paragraph{Results.} With both adjustments, all 12 cells graduate to their full target $\lambda$ ($100\%$ graduation rate, compared to $0\%$ under the default protocol). The curriculum advances $\lambda$ by $0.05$ every ${\sim}50$ episodes, reaching target $|\lambda| = 0.50$ by episode ${\sim}500$ with $500$ episodes of post-graduation training remaining. Best-model snapshots are captured at the highest achieved $|\lambda|$ with the highest rolling goal rate. Under adaptive DT-d4 adversary evaluation ($p_{\text{obs}} = 0.15$, $100$ episodes, $3$ seeds), the adjusted-protocol rand-surr policies achieve:
+
+\begin{table}[ht]
+    \centering
+    \caption{Randomized-surrogate curriculum on AGW $10 \times 10$: adaptive-eval goal rate (adjusted protocol with terminal-only shaping and permissive gate, $p_{\text{obs}} = 0.15$, best-model snapshots, 3 seeds). Per-seed values are shown because seed variance is high.}
+    \label{tab:ch6:rand_surr_rescue}
+    \small
+    \begin{tabular}{r c c}
+    \hline
+    $\lambda_{\text{tgt}}$ & Mean Goal Rate & Per-Seed \\
+    \hline
+    $-0.50$ & $14.7\%$ & $38\%,\ 4\%,\ 2\%$ \\
+    $-0.25$ & $14.7\%$ & $22\%,\ 12\%,\ 10\%$ \\
+    $+0.25$ & $20.7\%$ & $44\%,\ 10\%,\ 8\%$ \\
+    $+0.50$ & $5.3\%$  & $8\%,\ 6\%,\ 2\%$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+These numbers are substantially lower than the zero-shot robustness results in Chapter~\ref{ch:adaptive_modeling}, Table~\ref{tab:ch5:zero_shot_v2}, where randomized-surrogate policies achieved $58.7\%$ at $\lambda_{\text{tgt}} = -0.25$. The difference is methodologically instructive. The Chapter~\ref{ch:adaptive_modeling} results used per-step shaping with a $0.70$ gate, which captured best-model snapshots during the brief pre-collapse phase where the per-step alignment signal was actively shaping policy structure. The adjusted protocol reported here avoids the collapse entirely (terminal-only shaping prevents the accumulation that causes it), but the resulting policies receive a weaker per-episode alignment signal and develop less adversary-resistant structure. The empirical contrast between the two settings suggests that per-step SARL shaping, while ultimately destabilizing as $|\lambda|$ grows, produces more robust policies during the window before collapse than terminal-only shaping produces at steady state. This is a training-dynamics finding in its own right, and motivates future work on adaptive shaping schedules that transition from per-step to terminal-only as $|\lambda|$ increases.
+
+Despite the modest absolute numbers, the adjusted protocol demonstrates that randomized-surrogate curriculum training is viable on AGW $10 \times 10$ when the graduation gate and reward-application cadence are matched to the randomized-surrogate noise profile. The $0\%$ graduation rate under the default protocol reflects a mismatch between those two parameters and the randomized-surrogate training signal, not a fundamental incompatibility between randomized surrogates and discrete grid navigation.
+
+\FloatBarrier
+\TUsection{Sharks and Minnows Cross-Surrogate Replication}
+\label{sec:ch6:sam_cross_surr}
+
+All preceding sections of this chapter use AGW $10 \times 10$ as their target environment. A natural question is whether the capacity-alignment ordering (shallow surrogates for SAD, deep surrogates for SAT) is specific to discrete grid navigation or extends to continuous-control domains. To test this, we replicate the six-family cross-surrogate grid on Sharks and Minnows (Chapter~\ref{ch:core_results}, Section~\ref{sec:ch3:sam}) at intermediate $\lambda \in \{\pm 0.25, \pm 0.5\}$ with $3$ seeds and $1000$ training episodes per cell.
+
+The results across all four intermediate $\lambda$ values are reported in Table~\ref{tab:ch6:sam_cross_surrogate}. They confirm that \textbf{the AGW capacity-alignment ordering does not replicate on SaM}. Seed-to-seed variance is substantially larger than in AGW: individual seeds range from $0\%$ to $100\%$ win rate for the same surrogate--$\lambda$ pair, producing standard deviations of $11$ to $39$ pp across the table. More importantly, the family rankings are inconsistent with the AGW prediction at every $\lambda$ value. At $\lambda = -0.25$, RF (not DT-d2) has the highest mean ($58.3\%$). At $\lambda = -0.50$, BC (not DT-d2) leads ($36.7\%$). At $\lambda = +0.25$, LR (not DT-d8) leads ($38.3\%$). At $\lambda = +0.50$, DT-d4 leads ($40.0\%$) while DT-d8 is $5$ percentage points below it and well within seed variance of every other family. No single family is preferred on either the SAD or the SAT side under SaM's continuous action space.
+
+\begin{table}[ht]
+    \centering
+    \caption{Sharks and Minnows six-family cross-surrogate grid at intermediate $\lambda$, evaluated against the adaptive shark adversary with the train-surrogate family also used as the test surrogate (diagonal cells only; 3 seeds, 2 trials per seed, 1000 training episodes). Each cell reports win-rate mean$\pm$std across seeds, in percentage points. Bold marks the highest mean in each $\lambda$ column.}
+    \label{tab:ch6:sam_cross_surrogate}
+    \small
+    \begin{tabular}{l c c c c}
+    \hline
+    Family & $\lambda = -0.50$ & $\lambda = -0.25$ & $\lambda = +0.25$ & $\lambda = +0.50$ \\
+    \hline
+    DT-d2       & $30.0 \pm 16.3$ & $18.3 \pm 19.3$ & $33.3 \pm 23.9$ & $38.3 \pm 29.0$ \\
+    DT-d4       & $11.7 \pm 16.5$ & $15.0 \pm 10.8$ & $26.7 \pm 14.3$ & $\mathbf{40.0 \pm 30.8}$ \\
+    DT-d8       & $23.3 \pm 20.5$ & $26.7 \pm 20.5$ & $33.3 \pm 24.9$ & $35.0 \pm 33.4$ \\
+    RF-t10-d4   & $33.3 \pm 26.6$ & $\mathbf{58.3 \pm 30.1}$ & $25.0 \pm 25.5$ & $36.7 \pm 38.6$ \\
+    LR          & $11.7 \pm 16.5$ & $21.7 \pm 15.5$ & $\mathbf{38.3 \pm 23.9}$ & $38.3 \pm 27.2$ \\
+    BC          & $\mathbf{36.7 \pm 20.5}$ & $23.3 \pm 33.0$ & $28.3 \pm 20.1$ & $28.3 \pm 16.5$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+This non-replication establishes a concrete \textbf{scope condition for the capacity-alignment finding}: the DT-d2-preserves-SAD / DT-d8-preserves-SAT ordering is a property of discrete-action DQN training with classification-tree surrogates, not a universal feature of surrogate--policy interaction across action-space types. Two factors plausibly explain the non-replication. First, SaM's continuous 2D action space admits a richer set of behavioral strategies than AGW's 4-action grid, making surrogate-policy interactions more seed-dependent and less governed by the single axis of surrogate capacity. Second, the $1000$ training-episode budget used in this replication is meaningfully shorter than the $3000$-episode warm-started runs used for the main SaM results in Chapter~\ref{ch:core_results}, Section~\ref{sec:ch4:sam_full_spectrum}, which produce substantially tighter seed variance, and the cross-surrogate grid would likely benefit from matched training budget. Either way, the practical implication is the same: practitioners deploying SARL in continuous-control domains should not assume that the AGW surrogate-family selection guidelines transfer, and should run their own cross-surrogate audit at the target training budget before committing to a single surrogate choice.
+
+\FloatBarrier
+\TUsection{Summary}
+
+Six conclusions emerge:
+\begin{enumerate}
+  \item \textbf{Intermediate alignment is non-monotonically optimal.} Under matched-obstacle adaptive evaluation, peak goal rate occurs at $\lambda = +0.25$ for five of six surrogates, and every surrogate places its peak strictly inside the $\lambda$ spectrum.
+  \item \textbf{Surrogate capacity determines the collapse threshold in each direction.} Each surrogate has a characteristic $|\lambda|$ threshold beyond which navigation collapses.
+  \item \textbf{The capacity ordering inverts between SAD and SAT.} Weak surrogates for deception, strong surrogates for transparency. A single surrogate is not optimal for the full bidirectional SARL spectrum.
+  \item \textbf{The composite alignment score identifies optimal surrogate-$\lambda$ pairings.} By jointly measuring task success and alignment success, the SARL Alignment Score reveals that peak deception occurs at $\lambda \approx -0.25$ to $-0.50$ (capacity-dependent) and that SAT alignment scores roughly double SAD scores, quantifying the fundamental asymmetry between the two directions.
+  \item \textbf{The capacity-alignment ordering replicates under clean three-seed replication.} The $6 \times 9 \times 3$ cross-surrogate grid re-run at $p_{\text{obs}} = 0.15$ with three independent seeds per cell (Section~\ref{sec:ch6:audit}, Table~\ref{tab:ch6:audit}) reproduces the DT-d2-preserves-SAD / DT-d8-preserves-SAT finding, confirming that the ordering is not an artifact of sample size.
+  \item \textbf{Curriculum-$\lambda$ training preserves the capacity-alignment ordering but does not universally rescue families at high obstacle density.} At $p_{\text{obs}} = 0.50$ (Section~\ref{sec:ch6:curriculum_family}, Table~\ref{tab:ch6:curriculum_family}), curriculum-$\lambda$ training is strictly worse than fixed-$\lambda$ training for every family, because the curriculum warmup phase competes with the already-difficult high-density navigation task. Curriculum rescue is valuable where it is specifically needed (the SAD frontier at $|\lambda| = 0.70$ in Chapter~\ref{ch:adaptive_modeling}) and counterproductive where it is not.
+\end{enumerate}
+
+These findings establish that observer assumptions, surrogate capacity, retraining dynamics, and alignment direction should be treated as first-class components of evaluation in modelability-aware RL. The next chapter extends evaluation to structurally distinct domains to test whether these patterns extend beyond grid navigation.

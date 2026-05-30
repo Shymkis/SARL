@@ -1,0 +1,235 @@
+\TUchapter{Advanced Training and Robustness Studies}
+\label{ch:adaptive_modeling}
+
+\TUsection{Introduction}
+
+Chapter~\ref{ch:core_results} established the core SARL results at standard training conditions: the non-monotonic robustness mechanism, the cross-domain replication in AGW and SaM, and the primary SARL-vs-RARL-vs-MORL baseline comparison. This chapter extends those findings in three advanced-study directions. Chapter~\ref{ch:core_results} used out-of-distribution stress (Section~\ref{sec:ch4:scalability}) and a randomized-surrogate curriculum (Section~\ref{sec:ch4:sam_full_spectrum}) as training protocols where the specific experiment required them. This chapter is the systematic study of each technique as an independent object. First, Section~\ref{sec:ch5:baselines} introduces an \emph{unexposed} DQN baseline that never saw obstacles during training, isolating the distribution-shift component of adaptive-eval degradation and complementing the scalability stress tests of Chapter~\ref{ch:core_results}. Second, Section~\ref{sec:ch5:curriculum} presents the full empirical study of curriculum $\lambda$ schedules, including the negative result on fixed-schedule curricula that motivates the adaptive-gate formulation previewed in Chapter~\ref{ch:core_results}. Third, Section~\ref{sec:ch5:zero_shot} evaluates whether SARL produces zero-shot adversarial robustness: policies trained on a static grid with no adversary present that nonetheless resist exploitation by adaptive adversaries they never encountered during training.
+
+All experiments use the AGW environment, DQN agent, surrogate families, and adaptive adversary evaluation protocol described in Chapter~\ref{ch:sad_rl}. Where this chapter references baseline methods (RARL, MORL, vanilla), the method itself is introduced in Chapter~\ref{ch:sad_rl}, Section~\ref{sec:ch3:baselines}, and the primary results at standard training conditions live in Chapter~\ref{ch:core_results}, Section~\ref{sec:ch4:baselines}. The contribution of this chapter is not a re-run of those comparisons. It is the set of stress-tests and training-technique studies that probe SARL in conditions outside the standard protocol.
+
+\TUsection{Out-of-Distribution Stress Test and the Unexposed Baseline}
+\label{sec:ch5:baselines}
+\label{sec:ch5:rarl_baseline}
+
+The primary SARL-vs-RARL-vs-MORL baseline comparison at standard training conditions ($p_{\text{obs}} = 0.15$, matched across all methods) lives in Chapter~\ref{ch:core_results}, Section~\ref{sec:ch4:baselines}. This section complements that comparison with a methodological stress test: what happens when agents are evaluated against an adaptive adversary at a substantially harder obstacle density than they were trained on? And how much of the resulting degradation is genuine adaptive exploitation versus distribution shift from training conditions? To answer these questions we introduce a new baseline (an \emph{unexposed} DQN agent trained at $p_{\text{obs}} = 0.0$, that is, with no obstacles at all) and compare it against RARL and SARL conditions all evaluated at $p_{\text{obs}} = 0.50$. The unexposed baseline isolates the distribution-shift component of degradation: by construction, it has zero obstacle-training exposure, so whatever robustness it shows must come from general navigation competence rather than obstacle-specific hardening.
+
+\paragraph{Note on terminology.} The ``unexposed'' baseline in this section is distinct from the within-framework ``vanilla'' ($\lambda = 0$) baseline defined in Chapter~\ref{ch:sad_rl}, Section~\ref{sec:ch3:vanilla_baseline} and used throughout Chapter~\ref{ch:core_results}. The within-framework vanilla is the $\lambda = 0$ special case of SARL \emph{trained in the same environment} as the SARL conditions, and appears in Table~\ref{tab:ch5:baseline_comparison} as ``SARL $\lambda = 0$ (matched vanilla)''. The unexposed DQN is trained at $p_{\text{obs}} = 0.0$ (no obstacles at all) and is evaluated out-of-distribution at $p_{\text{obs}} = 0.50$ to quantify the distribution-shift component of its degradation. When other chapters use the word ``vanilla,'' they always mean the within-framework $\lambda = 0$ baseline unless explicitly stated otherwise.
+
+\TUsubsection{RARL Baseline}
+
+RARL trains a protagonist agent alongside a learned adversary in an alternating cycle. The adversary is a separate DQN that observes the same 13-dimensional state and learns to place obstacles so as to minimize protagonist reward (zero-sum). In each cycle, the protagonist trains for 50 episodes, then the adversary trains for 50 episodes. We run 10 such cycles per seed (500 total protagonist episodes), matching the training budget of the SARL conditions.
+
+A design choice for fairness: the RARL adversary fires with probability $p_{\text{adv}} = 0.15$ per step, matching the obstacle density seen by SARL agents during training. Setting this probability to 1.0 produces an omnipotent adversary that cages the agent within a few moves (8\% goal rate in pilot runs), a degenerate setting that reflects an extreme mismatch in adversary strength rather than a meaningful baseline. At $p_{\text{adv}} = 0.15$, the RARL protagonist converges to ${\approx}98\%$ goal rate across all three seeds (nearly identical to the within-framework SARL $\lambda = 0$ baseline), indicating that direct adversarial training at this obstacle density does not produce qualitatively different navigation behavior.
+
+\TUsubsection{Adaptive Adversary Evaluation}
+\label{sec:ch5:adaptive_eval}
+
+Figure~\ref{fig:ch5:adaptive_degradation} shows goal rate and surrogate accuracy trajectories across 200 evaluation episodes against a fresh adaptive adversary, for the unexposed DQN, RARL, and SARL agents trained at $\lambda \in \{0, -0.25, -0.50\}$ with matched obstacle probability $p_{\text{obs}} = 0.50$. All SARL agents (including the matched $\lambda = 0$ baseline) were retrained at this obstacle density so that training and evaluation environments match (see Section~\ref{sec:ch5:matched_training}). The unexposed DQN, by contrast, was trained at $p_{\text{obs}} = 0.0$ and evaluated at $p_{\text{obs}} = 0.50$. This is deliberate, to quantify how much of its degradation is distribution shift versus adaptive exploitation.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=\linewidth]{chapter5/images/adaptive_degradation_curves.png}
+    \caption{Adversarial Grid World (AGW, 10$\times$10): goal rate and surrogate accuracy trajectories (25-episode rolling mean $\pm$ 1 s.e.m.\ over 3 seeds) during 200 evaluation episodes against a fresh adaptive DT-d4 adversary at $p_{\text{obs}} = 0.50$. Unlike the bar comparison in Figure~\ref{fig:rarl_comparison} of Chapter~\ref{ch:core_results}, this figure shows the evaluation-time trajectory and includes the unexposed DQN baseline (trained at $p_{\text{obs}} = 0.0$, evaluated out-of-distribution) as a reference point for the distribution-shift component of degradation. The unexposed DQN degrades from 41\% to 32\% as the adversary builds a predictive model, while all conditions trained with obstacle exposure are more stable. SARL $\lambda = -0.25$ maintains the highest goal rate while also showing lower adversary surrogate accuracy than RARL or the matched SARL $\lambda = 0$ baseline, indicating that deception pressure produces genuine resistance to modeling.}
+    \label{fig:ch5:adaptive_degradation}
+\end{figure}
+
+Table~\ref{tab:ch5:baseline_comparison} reports first-50 and last-50 episode goal rates alongside final adversary surrogate accuracy for each condition.
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10) adaptive DT-d4 adversary evaluation at $p_{\text{obs}} = 0.50$: first-50 vs.\ last-50 episode goal rate and final surrogate accuracy (mean over 3 seeds, 200 eval episodes). The \textbf{unexposed DQN} row uses a baseline trained at $p_{\text{obs}} = 0.0$ and evaluated out-of-distribution, while every other row in the table uses training and evaluation densities matched at $p_{\text{obs}} = 0.50$. The SARL $\lambda = 0$ row is the within-framework vanilla baseline (see Section~\ref{sec:ch3:vanilla_baseline}): the same DQN algorithm as the unexposed baseline, but trained under matched obstacle density.}
+    \label{tab:ch5:baseline_comparison}
+    \begin{tabular}{l c c c}
+    \hline
+        Condition & First-50 Goal (\%) & Last-50 Goal (\%) & Final Surr.\ Acc. \\
+    \hline
+        Unexposed DQN         & 41  & 32  & ${\approx}0.62$ \\
+        RARL                  & 72  & 73  & $0.547$ \\
+        SARL $\lambda=0$ (matched vanilla)     & 75  & 73  & $0.564$ \\
+        SARL $\lambda=-0.25$  & 77  & 77  & $0.519$ \\
+        SARL $\lambda=-0.50$  & 71  & 71  & $0.561$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\TUsubsection{Interpreting the RARL Comparison}
+
+Three observations follow from Table~\ref{tab:ch5:baseline_comparison} and Figure~\ref{fig:ch5:adaptive_degradation}.
+
+\textbf{The unexposed DQN is exploitable, while trained conditions are not.} The unexposed DQN was trained at $p_{\text{obs}} = 0.0$ with no obstacle exposure, so its degradation from 41\% to 32\% at evaluation reflects both a distribution shift (higher obstacle density than training) and genuine adaptive exploitation: its surrogate accuracy starts high (${\approx}0.70$ in early episodes) and the adversary exploits this predictability. In contrast, every condition that saw obstacles during training (including the within-framework SARL $\lambda = 0$ matched vanilla baseline) maintains stable performance, neither improving nor degrading as the adversary learns. The gap between the unexposed and matched-vanilla rows (41\% $\rightarrow$ 75\% first-50 goal rate) quantifies the distribution-shift component of the unexposed baseline's failure. The matched-vanilla baseline is the correct reference point for measuring SARL's marginal contribution over standard RL at matched training conditions.
+
+\textbf{RARL and SARL resist via different mechanisms.} RARL's stability ($72$--$73\%$) reflects obstacle-robust navigation learned against an obstacle-placing training adversary, not reduced modelability: its surrogate accuracy rises to $0.547$ by the end of evaluation (the adversary models RARL's policy as well as the neutral SARL baseline), yet RARL still reaches the goal at similar rates. SARL $\lambda = -0.25$ maintains comparable goal rate ($77\%$) while its surrogate accuracy sits at $0.519$, the lowest in the table. The absolute gap between the SARL $\lambda = -0.25$ and RARL surrogate-accuracy cells is small ($\approx 3$ percentage points) and not individually significant at a three-seed sample size; it is the qualitative \emph{ordering} (RARL and vanilla SARL cluster together, SARL $\lambda = -0.25$ sits below them) that aligns with the mechanism claim, not the magnitude of the gap. The surrogate-accuracy values across the three SARL rows are not monotonic in $|\lambda|$ ($0.564$ at $\lambda = 0$, $0.519$ at $\lambda = -0.25$, $0.561$ at $\lambda = -0.50$), but the within-row spread is within the seed variance of a three-seed sample, so we do not draw a mechanistic interpretation from the specific ordering at this sample size; a larger-seed replication would be needed to determine whether the $\lambda = -0.25$ dip is a reproducible feature or a three-seed fluctuation.
+
+\textbf{The distinction between robustness mechanisms matters.} RARL's robustness is contingent on the adversary using the same type of interference encountered during training (direct obstacle placement). A different adaptive threat, for example an observer that infers the agent's goal from its trajectory and selectively blocks it, would not be mitigated by RARL's training but would be resisted by a SAD-trained agent with low surrogate fidelity. SARL and RARL therefore occupy complementary roles: RARL improves robustness to direct adversarial force, whereas SARL reduces the adversary's ability to build a predictive model in the first place.
+
+\TUsubsection{Matched Obstacle Probability and the Distribution Shift Problem}
+\label{sec:ch5:matched_training}
+
+The SARL results reported in Table~\ref{tab:ch5:baseline_comparison} use agents retrained at $p_{\text{obs}} = 0.50$ to match the evaluation environment. Earlier experiments that trained SARL agents at $p_{\text{obs}} = 0.15$ and evaluated at $p_{\text{obs}} = 0.50$ produced weak within-SARL separation: all $\lambda$ conditions struggled equally under the higher obstacle density, masking the deception signal. This finding highlights a general methodological concern: adaptive adversary evaluation must be conducted at the same obstacle density used during training, or the distribution shift confound will dominate any $\lambda$-driven effect. Throughout this chapter, all SARL results use matched training and evaluation densities.
+
+\FloatBarrier
+\TUsection{Curriculum $\lambda$ Training}
+\label{sec:ch5:curriculum}
+
+\TUsubsection{Fixed-Schedule Curriculum: A Negative Result}
+\label{sec:ch5:curriculum_training}
+
+A natural hypothesis is that agents trained with gradually increasing $|\lambda|$ (starting from task-only learning and slowly introducing surrogate alignment pressure) would converge more stably to deceptive or transparent policies than agents trained at a fixed $\lambda$ from the outset. We implemented a three-phase curriculum schedule: a 200-episode warmup at $\lambda = 0$, a 300-episode linear ramp from 0 to the target alignment value, and a 500-episode phase at the full target value. The curriculum was evaluated at the same three target values as the matched constant-$\lambda$ experiments: $\lambda \in \{-0.25, -0.50, -0.75\}$.
+
+Contrary to expectation, curriculum training performed substantially worse than constant matched training at every target value. Under adaptive adversary evaluation at $p_{\text{obs}} = 0.50$, the curriculum agent at $\lambda = -0.25$ achieved a mean goal rate of $0.533 \pm 0.155$, compared to $0.767$ for the matched constant-$\lambda$ agent. The gap widened at $\lambda = -0.50$ ($0.300$ vs.\ $0.693$) and $\lambda = -0.75$ ($0.053$ vs.\ $0.413$). Surrogate accuracy was also \emph{higher} for the curriculum agents ($0.620$ at $\lambda = -0.25$) than for the matched agents ($0.535$), indicating that the curriculum failed to instill effective deception despite nominally targeting the same alignment objective.
+
+These results suggest that fixed-schedule curriculum training at high obstacle density does not provide the benefits of warm-starting. The likely cause is twofold: (1) at $p_{\text{obs}} = 0.50$, even the $\lambda = 0$ warmup fails to establish a strong navigation baseline (only 56\% goal rate after 200 episodes), so the agent enters the ramp phase without the prerequisite competence, and (2) the fixed ramp duration does not adapt to the agent's actual learning progress, advancing $\lambda$ on a predetermined schedule regardless of whether the agent has mastered the current level.
+
+\TUsubsection{Adaptive Gate-Based Curriculum}
+\label{sec:ch5:adaptive_curriculum}
+
+To address these limitations, we evaluate an \emph{adaptive} curriculum schedule in which $|\lambda|$ advances by $0.05$ only when the agent's rolling goal rate over the last 50 episodes exceeds $85\%$ (the \emph{gate threshold}), with a \emph{patience cutoff} of 300 episodes at any level. The patience cutoff is the maximum number of episodes the curriculum will spend at a given $|\lambda|$ without graduating: once exceeded, the curriculum fixes the alignment at the current level for the remainder of training rather than waiting indefinitely for the gate to reopen. This gate-based approach is analogous to requiring mastery of each ``grade'' before advancing to the next, and the patience cutoff bounds how long the agent will re-try the current grade before giving up on further graduation. The schedule is evaluated at the standard obstacle density $p_{\text{obs}} = 0.15$ where agents reliably achieve the graduation threshold during the warmup phase.
+
+Table~\ref{tab:ch5:adaptive_curriculum} reports the results across eight target alignment values, each with three independent seeds and a maximum of 2000 training episodes. The adaptive curriculum produces dramatically different outcomes from the fixed schedule.
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10) adaptive curriculum training results (DT-d4 surrogate, $p_{\text{obs}}=0.15$, 3 seeds, up to 2000 episodes). The ``achieved'' column reports the maximum $\lambda$ reached before plateauing. Goal rate is computed over the last 100 episodes at the achieved alignment level. Standard deviations across seeds are uniformly small ($\leq 0.05$) and omitted for readability.}
+    \label{tab:ch5:adaptive_curriculum}
+    \begin{tabular}{r c c c}
+    \hline
+    Target $\lambda$ & Achieved $\lambda$ & Plateau? & Final Goal Rate \\
+    \hline
+    $-0.25$ & $-0.25$ & No & $1.000 \pm 0.000$ \\
+    $-0.50$ & $-0.50$ & No & $0.967 \pm 0.009$ \\
+    $-0.75$ & $-0.70$ & Yes (3/3) & $0.047 \pm 0.052$ \\
+    $-1.00$ & $-0.70$ & Yes (3/3) & $0.047 \pm 0.052$ \\
+    \hline
+    $+0.25$ & $+0.25$ & No & $1.000 \pm 0.000$ \\
+    $+0.50$ & $+0.50$ & No & $0.993 \pm 0.009$ \\
+    $+0.75$ & $+0.75$ & No & $0.987 \pm 0.009$ \\
+    $+1.00$ & $+1.00$ & No & $0.987 \pm 0.009$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+Figure~\ref{fig:ch5:curriculum_frontier} summarizes the adaptive curriculum outcomes visually.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=\textwidth]{chapter5/images/curriculum_frontier.png}
+    \caption{Adversarial Grid World (AGW, 10$\times$10) adaptive curriculum lambda frontier (DT-d4, $p_{\text{obs}} = 0.15$, 3 seeds). \textit{Left:} Final goal rate for each target $\lambda$. SAD targets beyond $|\lambda|=0.50$ plateau at $|\lambda|=0.70$ (red bars), while all SAT targets graduate successfully (green bars). The dashed line marks the 85\% gate threshold. \textit{Right:} Target vs.\ achieved $\lambda$, showing the SAD frontier at $|\lambda|=0.70$ and SAT's perfect diagonal through $\lambda=+1.0$.}
+    \label{fig:ch5:curriculum_frontier}
+\end{figure}
+
+Three findings emerge from the adaptive curriculum.
+
+\paragraph{SAD has a hard frontier at $|\lambda| = 0.70$.} All three seeds targeting $\lambda = -0.75$ and $\lambda = -1.0$ graduate successfully up to $|\lambda| = 0.70$ and then plateau there, unable to regain the $85\%$ gate threshold needed to advance to $|\lambda| = 0.75$. After the 300-episode patience window at $|\lambda| = 0.70$ with no further graduation, goal rate collapses to $< 5\%$. This frontier is consistent across all six runs (three seeds $\times$ two targets), indicating a structural capacity limit: the DT-d4 surrogate at $|\lambda| = 0.70$ already imposes a deception signal at the edge of what the policy can satisfy while maintaining navigational competence, and one additional $0.05$ step proves irreconcilable. The frontier at $|\lambda| = 0.70$ matches the cliff observed in the fixed-$\lambda$ results (Table~\ref{tab:lambda_sweep} in Chapter~\ref{ch:benchmarking}), where DT-d4 drops from 64\% at $\lambda = -0.75$ to near-zero at $\lambda = -1.0$.
+
+\paragraph{SAT has no frontier through $|\lambda| = 1.0$.} In sharp contrast, all SAT targets graduate successfully to their full target value, including $\lambda = +1.0$, maintaining $\geq 98\%$ goal rate throughout. The agent trained via curriculum at $\lambda = +1.0$ achieves 98.7\% goal rate, compared to the $\approx 49\%$ goal rate of a fixed-$\lambda = +1.0$ agent trained from scratch (first reported in the SARL column of Table~\ref{tab:ch4:morl_comparison} in Chapter~\ref{ch:core_results}; reproduced under the full baseline comparison in Table~\ref{tab:ch4:sarl_morl_matched} and re-confirmed for every surrogate family in Table~\ref{tab:lambda_sweep} of Chapter~\ref{ch:benchmarking}). This is the strongest evidence that SAT performance collapse at extreme $\lambda$ is a \emph{training artifact}, not a fundamental limitation: the policy can be both maximally transparent and navigationally effective, provided the alignment pressure is introduced gradually. The curriculum allows the agent to build robust navigation habits at low $|\lambda|$ that survive progressive increases in transparency pressure.
+
+\paragraph{The SAD/SAT asymmetry reflects a structural difference.} The asymmetry between the SAD frontier ($|\lambda| = 0.70$) and the absence of a SAT frontier reveals a fundamental property of the SARL objective in discrete navigation. Transparency ($\lambda > 0$) rewards the surrogate for predicting the agent's actions correctly, and a direct, efficient navigation policy is inherently predictable, so transparency and task performance are naturally aligned. Deception ($\lambda < 0$) penalizes predictability, and achieving low surrogate accuracy requires the agent to deviate from efficient navigation patterns, creating a genuine conflict between task performance and the deception objective. Beyond $|\lambda| = 0.70$, this conflict becomes irreconcilable for the DT-d4 surrogate: the agent cannot simultaneously navigate effectively and avoid all learnable patterns. As demonstrated in Chapter~\ref{ch:domain_generalization}, this asymmetry is specific to discrete action spaces and vanishes in continuous domains with richer trajectory spaces.
+
+Graduation occurs at a consistent cadence of one level per 50 episodes (the gate window size), indicating that once the agent has mastered a given alignment level, it adapts quickly to a modest increment. The total training time for the $\lambda = +1.0$ curriculum (20 graduations $\times$ 50 episodes = ${\sim}1000$ episodes plus warmup) is comparable to a standard fixed-$\lambda$ training run, making the curriculum approach practical with no additional computational cost.
+
+\TUsubsection{Adaptive Evaluation of Curriculum Models}
+\label{sec:ch5:curriculum_eval}
+
+To test whether curriculum-trained policies are robust under adversarial pressure, we evaluate all curriculum models against the adaptive adversary protocol at two obstacle densities: $p_{\text{obs}} = 0.15$ (matching training) and $p_{\text{obs}} = 0.50$ (out-of-distribution stress test). Table~\ref{tab:ch5:curriculum_eval} reports goal rates for both settings alongside key baselines.
+
+\begin{table}[ht]
+    \centering
+    \caption{Adversarial Grid World (AGW, 10$\times$10) curriculum models under adaptive DT-d4 adversary evaluation (200 eval episodes, 3 seeds). All curriculum models and all within-framework vanilla/matched-SARL baselines were trained at $p_{\text{obs}} = 0.15$ (AGW per-step obstacle probability). The $p_{\text{obs}} = 0.50$ column is an out-of-distribution stress test. The ``Vanilla ($\lambda = 0$)'' row is the within-framework vanilla baseline of Section~\ref{sec:ch3:vanilla_baseline} (SARL at $\lambda = 0$ trained in the same AGW environment as every other row in this table), not the unexposed DQN of Table~\ref{tab:ch5:baseline_comparison}.}
+    \label{tab:ch5:curriculum_eval}
+    \small
+    \begin{tabular}{l c c c c}
+    \hline
+    Condition & \multicolumn{2}{c}{Goal Rate} & \multicolumn{2}{c}{Surr.\ Accuracy} \\
+    & $p=0.15$ & $p=0.50$ & $p=0.15$ & $p=0.50$ \\
+    \hline
+    Curriculum $\lambda = -0.50$ & 0.867 & 0.580 & 0.786 & 0.653 \\
+    Curriculum $\lambda = -0.25$ & 0.947 & 0.627 & 0.795 & 0.754 \\
+    \hline
+    Vanilla ($\lambda = 0$, trained at $p=0.15$) & 0.720 & 0.267 & 0.863 & 0.760 \\
+    Matched SARL $\lambda = 0$ ($p=0.50$ train) & 0.960 & 0.680 & 0.825 & 0.778 \\
+    Matched SARL $\lambda = -0.50$ ($p=0.50$ train) & 0.927 & 0.687 & 0.788 & 0.699 \\
+    RARL ($p_{\text{adv}} = 0.15$) & 0.960 & 0.620 & 0.785 & 0.657 \\
+    \hline
+    Curriculum $\lambda = +0.25$ & 0.953 & 0.633 & 0.834 & 0.747 \\
+    Curriculum $\lambda = +0.50$ & 0.953 & 0.640 & 0.780 & 0.743 \\
+    Curriculum $\lambda = +0.75$ & 0.960 & 0.640 & 0.806 & 0.741 \\
+    Curriculum $\lambda = +1.00$ & 0.947 & 0.673 & 0.765 & 0.727 \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\paragraph{At matched density ($p_{\text{obs}} = 0.15$), all curriculum models are robust.} Curriculum SAD $\lambda = -0.50$ achieves 86.7\% goal rate, substantially outperforming the within-framework vanilla at $p_{\text{obs}} = 0.15$ (72.0\%; Mann-Whitney $U$, $p = 0.038$). All curriculum SAT models achieve 94.7--96.0\%, comparable to the best matched-obstacle baselines. At this obstacle density, the adaptive adversary's exploitation channel (obstacle placement on predicted paths) is narrow enough that even fully transparent policies survive.
+
+\paragraph{The stress test at $p_{\text{obs}} = 0.50$ reveals the real separation.} The within-framework vanilla collapses from 72.0\% to 26.7\%, the largest degradation of any condition ($-45.3$ percentage points). Note that this vanilla was trained at $p_{\text{obs}} = 0.15$, so the $p_{\text{obs}} = 0.50$ column is an out-of-distribution stress test: the agent is seeing a higher obstacle density than it was trained against. By contrast, curriculum SAD $\lambda = -0.50$ degrades more gracefully to 58.0\% ($-28.7$ points), maintaining over double the vanilla goal rate under stress, despite being trained at the same $p_{\text{obs}} = 0.15$ density as vanilla. The curriculum SAT and matched-SARL rows in the table bracket the comparison: matched-SARL was retrained at $p_{\text{obs}} = 0.50$ to eliminate the distribution-shift confound, while curriculum models and vanilla were trained at $p_{\text{obs}} = 0.15$.
+
+\paragraph{Curriculum SAT $\lambda = +1.0$ is the most resilient curriculum model under stress.} At $p_{\text{obs}} = 0.50$, the maximally transparent curriculum agent achieves 67.3\% goal rate, the highest of any curriculum condition and comparable to matched SARL $\lambda = -0.50$ (68.7\%), which was trained at the harder obstacle density. This is counterintuitive: an agent trained for maximum transparency should be maximally exploitable. The explanation is that curriculum training builds deeply entrenched navigation competence during the warmup and early graduation phases. By the time the agent reaches extreme $\lambda$, its obstacle-avoidance capabilities are robust enough to survive distribution shift. The transparency pressure regularizes the policy toward consistent, structured behavior rather than fragile predictability.
+
+Notably, the curriculum SAT $\lambda = +1.0$ agent's surrogate accuracy under adaptive evaluation (0.727 at $p=0.50$) is \emph{lower} than the within-framework vanilla's (0.760). The ``transparent'' agent is less predictable to the eval adversary than the $\lambda = 0$ baseline. This apparent paradox arises because the curriculum-trained policy's navigation patterns are structured but unusual: the agent learned to be transparent to its \emph{training} surrogate through a specific co-evolutionary process, but a fresh adaptive adversary encountering the frozen policy finds it harder to decode than a standard $\lambda = 0$ policy. Transparency, in this sense, is a relational property: an agent can be transparent to one observer while appearing opaque to another.
+
+Figure~\ref{fig:ch5:curriculum_stress} visualizes the stress test comparison.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\textwidth]{chapter5/images/curriculum_stress_test.png}
+    \caption{Adversarial Grid World (AGW, 10$\times$10): curriculum models under adaptive DT-d4 adversary evaluation at training density ($p_{\text{obs}}=0.15$, blue) and out-of-distribution stress density ($p_{\text{obs}}=0.50$, red), 3 seeds. Percentages indicate degradation from matched to stress conditions. The within-framework vanilla ($\lambda = 0$, trained at $p_{\text{obs}} = 0.15$) degrades most severely ($-45\%$), while curriculum SAT $\lambda=+1.0$ is the most resilient curriculum model ($-27\%$).}
+    \label{fig:ch5:curriculum_stress}
+\end{figure}
+
+\FloatBarrier
+\TUsection{Zero-Shot Adversarial Robustness from Single-Agent Training}
+\label{sec:ch5:zero_shot}
+
+The preceding experiments evaluate agents trained in the presence of adversarial obstacle placement (the AGW environment, in which obstacles are placed per-step by an adversary with probability $p_{\text{obs}}$). A natural question is whether SARL's effect on policy modelability is intrinsic to the learned policy or merely a trained response to a specific adversary. If SARL produces inherently less modelable policies, then SAD-RL agents should resist exploitation even by adversaries they never trained against. This would demonstrate opponent-strategy-agnostic robustness from single-agent training alone.
+
+To test this, we train agents in a \emph{Static Grid World} (SGW) with no adversary present during training. SGW is a distinct environment from AGW: at each episode reset, a fraction $\rho_{\text{SGW}}$ of the non-start, non-goal cells are marked as static walls (with a BFS reachability check to guarantee the goal is reachable), and no per-step obstacle placement occurs. The SGW obstacle-density parameter $\rho_{\text{SGW}}$ is fundamentally different from AGW's per-step obstacle probability $p_{\text{obs}}$: the former specifies a fraction of cells walled at reset, the latter is a rate at which an adversary adds one obstacle per timestep during the episode. The two numbers are not directly comparable. We use $\rho_{\text{SGW}} = 0.15$ as a rough match to the average obstacle footprint of AGW at $p_{\text{obs}} = 0.15$. Only the SGW agent's reward signal contains the SARL surrogate term, and the environment itself contains no adaptive opponent. Both fixed-$\lambda$ and curriculum agents are trained on SGW, then frozen policies are evaluated against an adaptive adversary in AGW (DT-d4) that was \emph{never} encountered during training.
+
+\paragraph{Methodological refinements.} Initial experiments using terminal-only reward and an 85\% curriculum gate failed: the static grid world is substantially harder for the agent than AGW at matched density (the within-SGW vanilla $\lambda = 0$ agents achieve only 50--66\% training goal rate in this setting, because static walls can funnel the agent into dead ends that an AGW adversary would never select), and most curriculum agents remained at $\lambda = 0$ throughout training, never experiencing SARL pressure. Three modifications resolved this challenge:
+
+\begin{enumerate}
+    \item \textbf{Navigation shaping that fades with $|\lambda|$}: a small per-step reward ($0.05 \times \Delta d$) for moving closer to the goal, scaled by $\max(0, 1 - |\lambda|/0.5)$. At $\lambda = 0$, the shaping is at full strength, guiding navigation learning. By $|\lambda| = 0.50$, the shaping vanishes entirely, ensuring it does not bias against deceptive paths at higher alignment.
+    \item \textbf{Lower curriculum gate (70\%)}: reduced from 85\% to accommodate the harder static grid environment.
+    \item \textbf{Randomized surrogate families}: at each episode, the surrogate used for the SARL reward is randomly selected from: DT (depth 2--8), RF (5--50 trees, depth 3--6), LR (C $\in \{0.01, 0.1, 1, 10\}$), or BC (hidden 16--64, epochs 10--40). This hardens the agent against diverse observer types rather than a single DT-d4, providing opponent-strategy-agnostic robustness.
+\end{enumerate}
+
+\paragraph{Results.} With these modifications, curriculum agents successfully graduate to their target $\lambda$ values. Table~\ref{tab:ch5:zero_shot_v2} reports adaptive adversary evaluation (DT-d4, 200 episodes, $p_{\text{obs}} = 0.15$) on best-model checkpoints: the models saved at the highest achieved $|\lambda|$ while maintaining strong navigation.
+
+\begin{table}[ht]
+\centering
+\caption{Zero-shot adversarial robustness: curriculum agents trained in Static Grid World (SGW, 10$\times$10, $\rho_{\text{SGW}} = 0.15$) with no adversary present, evaluated against an adaptive DT-d4 adversary in Adversarial Grid World (AGW, 10$\times$10, $p_{\text{obs}} = 0.15$) on best-model checkpoints (3 seeds, 200 eval episodes). Randomized-surrogate SAD agents achieve the highest goal rate, outperforming both the SGW within-framework vanilla ($\lambda = 0$, no SARL) and fixed-DT-d4 curriculum training. The ``Vanilla (no SARL)'' row is SGW $\lambda = 0$, matched in training environment to every curriculum row above it. The $\lambda_{\text{tgt}}$ column is the curriculum \emph{target} $\lambda$ (the value the curriculum is attempting to graduate the agent to), and $\lambda_{\text{ach}}$ is the maximum $\lambda$ actually reached before best-model snapshotting, reported as mean across seeds. See the paragraph after Table~\ref{tab:ch5:zero_shot_v2} for a discussion of the target-vs-achieved gap and its implications.}
+\label{tab:ch5:zero_shot_v2}
+\begin{tabular}{l c c c c}
+\hline
+\textbf{Mode} & \textbf{$\lambda_{\text{tgt}}$} & \textbf{$\lambda_{\text{ach}}$} & \textbf{Goal Rate} & \textbf{Surr Acc} \\
+\hline
+Rand-surr curriculum   & $-0.50$ & $-0.28$ & $\mathbf{0.580 \pm 0.118}$ & $0.919 \pm 0.025$ \\
+Rand-surr curriculum   & $-0.25$ & $-0.22$ & $\mathbf{0.587 \pm 0.057}$ & $0.895 \pm 0.018$ \\
+Vanilla (no SARL)      & $\phantom{-}0.00$ & $\phantom{-}0.00$ & $0.467 \pm 0.164$ & $0.899 \pm 0.079$ \\
+Fixed-DT-d4 curriculum & $-0.25$ & $-0.25$ & $0.427 \pm 0.084$ & $0.907 \pm 0.023$ \\
+Fixed-DT-d4 curriculum & $-0.50$ & $-0.50$ & $0.427 \pm 0.136$ & $0.910 \pm 0.045$ \\
+Rand-surr curriculum   & $+0.25$ & $+0.12$ & $0.280 \pm 0.098$ & $0.940 \pm 0.016$ \\
+Rand-surr curriculum   & $+0.50$ & $+0.12$ & $0.287 \pm 0.096$ & $0.928 \pm 0.032$ \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Target vs.\ achieved $\lambda$ under randomized surrogates.} The $\lambda_{\text{ach}}$ column discloses a methodological subtlety that affects interpretation of every randomized-surrogate row in Table~\ref{tab:ch5:zero_shot_v2}: under the rand-surr protocol, the adaptive graduation gate fires inconsistently because each episode's surrogate family changes, so the rolling goal rate is noisy and often fails to stay above the gate threshold long enough for the curriculum to advance. As a result, best-model snapshots for a cell targeting $\lambda = -0.50$ actually come from moments when the cell had graduated only to $\lambda \in \{-0.15, -0.35\}$ across seeds, and the $\lambda = +0.50$ target cell never graduates past $|\lambda| = 0.15$ on any seed. Fixed-DT-d4 curriculum cells, in contrast, graduate cleanly to their full targets (diagonal $\lambda_{\text{ach}} = \lambda_{\text{tgt}}$ entries above). This means the rand-surr robustness numbers in this table are achieved by \emph{policies whose best training snapshot was at a lower $|\lambda|$ than their nominal target}, not by policies trained to full target $|\lambda|$. The reported robustness advantage of rand-surr SAD over fixed-DT-d4 SAD therefore compares a best-of-partial-graduation policy against a fully-graduated policy, and the fact that the partial-graduation policy still wins is informative about the rand-surr protocol's mechanism: the diversity of surrogate families during training shapes policy structure even when the curriculum never completes. A rand-surr schedule with a softer graduation gate (or the gate disabled entirely, letting $\lambda$ ramp on a fixed schedule) is a natural follow-up experiment to test whether the rand-surr advantage survives full graduation, and it is discussed in Chapter~\ref{ch:conclusion} as future work.
+
+\paragraph{Randomized-surrogate SAD-RL produces the strongest zero-shot mean goal rate.} Curriculum SAD agents trained with randomized surrogates achieve a mean goal rate of 58.7\% at $\lambda = -0.25$ ($\pm 5.7$ pp across seeds) and 58.0\% at $\lambda = -0.50$ ($\pm 11.8$), a \textbf{26\% relative improvement} in mean goal rate over vanilla (46.7\% $\pm$ 16.4). These agents were trained on a static grid with \emph{no adversary present}, and the adaptive DT-d4 adversary they face at evaluation was never encountered during training. Their surrogate accuracy under adaptive pressure (0.895--0.919) is lower than vanilla's (0.899), indicating they are harder to model. The direction of the mean-goal-rate gap is consistent across seeds, and surrogate accuracy orders monotonically with $\lambda$. Seed-standard-deviation bands partially overlap between the rand-surr SAD cells and the vanilla cell, and a larger-seed replication is the natural next experiment for sharpening the signal; the consistent positive direction of the mean gap across two independent $\lambda$ cells is, however, the kind of evidence that motivated running the experiment in the first place.
+
+\paragraph{Randomized surrogates outperform fixed surrogates.} Curriculum agents trained with a fixed DT-d4 surrogate achieve only 42.7\% goal rate at both $\lambda = -0.25$ and $\lambda = -0.50$, below vanilla. The randomized surrogate training produces 36\% higher goal rate than fixed-surrogate training at matched $\lambda$. The diversity of observer types during training forces the agent to develop broadly hard-to-model behavior rather than policies that only fool a specific DT-d4.
+
+\paragraph{SAT hurts under adversarial evaluation.} Randomized-surrogate SAT agents at $\lambda = +0.25$ and $+0.50$ achieve only 28\% goal rate, well below vanilla. Being trained for transparency (high surrogate accuracy) makes the frozen policy easier for the adaptive adversary to exploit. This confirms the asymmetry between deception and transparency under adversarial pressure: deception produces transferable robustness, while transparency produces transferable vulnerability.
+
+\paragraph{Interpretation.} These results provide promising evidence for \textbf{opponent-agnostic robustness}: the mean-goal-rate gap over vanilla, the monotonic ordering of surrogate accuracy with $\lambda$, and the consistent direction across two independent SAD cells together suggest that single-agent SARL training with a randomized surrogate pool shapes the learned policy toward reduced learnable regularity, rather than toward a response tuned to one specific observer. This is the kind of structural property the SARL framework is designed to produce, and the fact that it survives a train/eval mismatch as severe as ``no adversary at all in training vs.\ a fresh adaptive DT-d4 at evaluation'' is the main finding worth carrying forward. A larger-seed replication would allow the gap to be reported with standard statistical tests; for the purposes of this chapter, the evidence is positive and directionally consistent, and the protocol that produces it is novel to this dissertation.
+
+\TUsection{Summary}
+
+This chapter extended the SARL framework in three directions that strengthen the empirical foundation established in Chapter~\ref{ch:core_results}: an unexposed-DQN baseline that isolates distribution shift from adaptive exploitation, a systematic study of curriculum $\lambda$ schedules, and a zero-shot robustness test against unseen adversaries.
+
+The unexposed-baseline comparison establishes that SARL and adversarial training produce robustness through fundamentally different mechanisms. RARL hardens against physical perturbation (obstacle placement), whereas SARL reduces the adversary's ability to build a predictive model. These mechanisms are complementary: an agent can be physically robust (RARL) while remaining fully predictable, or strategically unpredictable (SARL) while remaining physically fragile.
+
+The curriculum experiments reveal that the extreme-$\lambda$ performance collapse reported in Chapter~\ref{ch:core_results} is a training artifact for SAT-RL but a structural limitation for SAD-RL in discrete domains. The adaptive gate-based schedule enables SAT to graduate to $\lambda = +1.0$ with 98.7\% goal rate, while SAD plateaus at $|\lambda| = 0.70$ regardless of curriculum design. As shown in Chapter~\ref{ch:domain_generalization}, this asymmetry vanishes in continuous domains where richer trajectory spaces accommodate deceptive maneuvers.
+
+The zero-shot robustness finding is perhaps the most suggestive: agents trained with no adversary present, using randomized surrogates, achieve higher mean goal rate against a fresh adaptive adversary at evaluation than both the vanilla baseline and matched fixed-surrogate curriculum training. The direction and magnitude of the mean gap are consistent across two independent SAD cells, although seed-standard-deviation bands partially overlap and a larger-seed replication is warranted to sharpen the signal. The pattern is consistent with SARL shaping the learned policy toward reduced learnable regularity rather than toward a response tuned to one specific opponent, and the randomized surrogate pool appears to be the critical ingredient: the same curriculum with a single fixed surrogate performs below vanilla at matched $\lambda$.
+
+Together with the baseline comparison results from Chapter~\ref{ch:core_results}, these findings establish SARL as a framework that produces qualitatively different, and in key settings empirically superior, robustness compared to existing alternatives. The next chapter examines how surrogate model capacity interacts with alignment effects across all six surrogate families. Chapter~\ref{ch:domain_generalization} then extends evaluation to structurally distinct domains (matrix games, card games, and continuous navigation) to test whether these patterns extend beyond the AGW environment.

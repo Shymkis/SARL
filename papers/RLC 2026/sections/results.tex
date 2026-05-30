@@ -1,0 +1,287 @@
+% =============================================================================
+% RESULTS SECTION -- RLC 2026
+% Surrogate Family Benchmarking in SAD/SAT-RL
+% =============================================================================
+% Figure files referenced below (paths relative to papers/RLC 2026/):
+%
+%   Figure 1 (goal_rate_vs_lambda):
+%     ../../experiments/common/envs/gridworld/results/goal_rate_vs_lambda.png
+%
+%   Figures 2-3 (6x6 goal rate heatmaps, SAD/SAT):
+%     ../../experiments/common/envs/gridworld/results/surrogate_ablation/run_20260305_142516/ablation_6x6/
+%       heatmap_goal_rate_lamm1_0.png
+%       heatmap_goal_rate_lamp1_0.png
+%
+%   Figures 4-5 (6x6 adv accuracy heatmaps, SAD/SAT):
+%     ../../experiments/common/envs/gridworld/results/surrogate_ablation/run_20260305_142516/ablation_6x6/
+%       heatmap_adv_acc_lamm1_0.png
+%       heatmap_adv_acc_lamp1_0.png
+%
+% Full ablation CSVs:
+%   6x6 at lam in {-1,0,+1}: ...ablation_6x6/ablation_summary_6x6.csv
+%   lam=+-0.5:  ...intermediate_lam/eval_20260305_174945/ablation_summary.csv
+%   lam=+-0.75: ...intermediate_lam_75/eval_20260305_183432/ablation_summary.csv
+%   lam=+-0.25: ...intermediate_lam_25/eval_20260305_183434/ablation_summary.csv
+% =============================================================================
+
+\section{Results}
+\label{sec:results}
+
+We present results in two complementary views: (1) a cross-surrogate ablation at the
+alignment extremes $\lambda \in \{-1, 0, +1\}$, which characterises the full
+train-surrogate $\times$ test-surrogate interaction at fixed alignment strength; and
+(2) a $\lambda$-sweep across all nine values, which characterises how surrogate
+capacity shapes the transition between aligned and misaligned behaviour.
+
+% ---------------------------------------------------------------------------
+\subsection{Cross-Surrogate Ablation at $\lambda \in \{-1, 0, +1\}$}
+\label{sec:ablation_extremes}
+% ---------------------------------------------------------------------------
+
+Tables~\ref{tab:ablation_sad} and~\ref{tab:ablation_sat} report mean goal rates
+for the full $6 \times 6$ train-surrogate $\times$ test-surrogate matrix at
+$\lambda = -1.0$ (SAD) and $\lambda = +1.0$ (SAT) respectively, averaged over
+10 evaluation trials of 100 episodes each.  The neutral baseline ($\lambda = 0$)
+is surrogate-agnostic by construction: all train surrogates produce identical
+policies, yielding consistent goal rates of $0.93$--$0.97$ across all test
+adversaries (not tabulated; see the supplementary CSV).
+Heatmap visualisations of both metrics (goal rate and adversary accuracy) at
+$\lambda = \pm 1$ are shown in Figures~\ref{fig:heatmap_sad}
+and~\ref{fig:heatmap_sat}.
+
+\begin{table}[h]
+\centering
+\caption{Mean goal rate under SAD ($\lambda=-1.0$): train surrogate (rows)
+vs.\ test adversary surrogate (columns). Mean over 10 trials of 100 episodes.
+Bold entries highlight uniquely successful rows.}
+\label{tab:ablation_sad}
+\begin{tabular}{lrrrrrr}
+\toprule
+Train $\backslash$ Test & DT-d2 & DT-d4 & DT-d8 & RF & LR & BC \\
+\midrule
+\textbf{DT-d2}  & \textbf{0.84} & \textbf{0.81} & \textbf{0.77}
+                 & \textbf{0.79} & \textbf{0.75} & \textbf{0.75} \\
+DT-d4  & 0.01 & 0.01 & 0.00 & 0.01 & 0.01 & 0.01 \\
+DT-d8  & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+RF     & 0.04 & 0.05 & 0.04 & 0.04 & 0.04 & 0.05 \\
+LR     & 0.03 & 0.03 & 0.03 & 0.04 & 0.04 & 0.03 \\
+BC     & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Mean goal rate under SAT ($\lambda=+1.0$): train surrogate (rows)
+vs.\ test adversary surrogate (columns). Mean over 10 trials of 100 episodes.
+Bold entries highlight the high-capacity tier that preserves goal performance.}
+\label{tab:ablation_sat}
+\begin{tabular}{lrrrrrr}
+\toprule
+Train $\backslash$ Test & DT-d2 & DT-d4 & DT-d8 & RF & LR & BC \\
+\midrule
+DT-d2  & 0.02 & 0.02 & 0.02 & 0.02 & 0.02 & 0.03 \\
+DT-d4  & 0.05 & 0.02 & 0.01 & 0.03 & 0.01 & 0.01 \\
+\textbf{DT-d8}  & \textbf{0.93} & \textbf{0.92} & \textbf{0.89}
+                 & \textbf{0.90} & \textbf{0.89} & \textbf{0.88} \\
+RF     & 0.42 & 0.38 & 0.37 & 0.39 & 0.35 & 0.42 \\
+LR     & 0.86 & 0.81 & 0.75 & 0.81 & 0.77 & 0.81 \\
+\textbf{BC}     & \textbf{0.88} & \textbf{0.89} & \textbf{0.87}
+                 & \textbf{0.87} & \textbf{0.87} & \textbf{0.87} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\textwidth]{%
+  ../../experiments/common/envs/gridworld/results/surrogate_ablation/run_20260305_142516/ablation_6x6/heatmap_goal_rate_lamm1_0.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{%
+  ../../experiments/common/envs/gridworld/results/surrogate_ablation/run_20260305_142516/ablation_6x6/heatmap_adv_acc_lamm1_0.png}
+\caption{%
+  \textbf{SAD ($\lambda=-1.0$) cross-surrogate ablation.}
+  \emph{Left}: goal rate heatmap (train surrogate $\times$ test adversary surrogate).
+  \emph{Right}: adversary accuracy heatmap.
+  DT-d2 (top row) is the only train surrogate that preserves high goal rates
+  ($0.75$--$0.84$) across all test adversaries.  All other train surrogates collapse
+  to near-zero goal rates, while the adversary achieves correspondingly high accuracy
+  ($>0.75$), indicating the agent has been steered into a deceptive-but-non-navigating
+  policy.  Cell values are means over 10 trials.}
+\label{fig:heatmap_sad}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\textwidth]{%
+  ../../experiments/common/envs/gridworld/results/surrogate_ablation/run_20260305_142516/ablation_6x6/heatmap_goal_rate_lamp1_0.png}
+\hfill
+\includegraphics[width=0.48\textwidth]{%
+  ../../experiments/common/envs/gridworld/results/surrogate_ablation/run_20260305_142516/ablation_6x6/heatmap_adv_acc_lamp1_0.png}
+\caption{%
+  \textbf{SAT ($\lambda=+1.0$) cross-surrogate ablation.}
+  \emph{Left}: goal rate heatmap.  \emph{Right}: adversary accuracy heatmap.
+  Under SAT the pattern inverts: DT-d8, LR, and BC (rows 3, 5, 6) achieve high goal
+  rates ($0.75$--$0.93$) with correspondingly high adversary accuracy
+  ($0.67$--$0.91$), consistent with a transparent policy that is both navigable and
+  predictable.  DT-d2 and DT-d4 collapse to near-zero goal rates under full SAT,
+  because their shallow fidelity signals are too noisy to steer the policy toward a
+  jointly navigable and transparent behaviour.  Cell values are means over 10 trials.}
+\label{fig:heatmap_sat}
+\end{figure}
+
+\paragraph{Interpretation: SAD.}
+The most striking result under full deceptive alignment is the \emph{uniqueness} of
+DT-d2.  Agents trained against the shallowest surrogate retain goal rates of
+$0.75$--$0.84$ across every test adversary, including much more expressive ones
+(DT-d8, BC).  All five higher-capacity train surrogates collapse navigation to
+near-zero ($<0.05$).  The mechanism is as follows: a shallow DT-d2 is easily
+fooled by minor perturbations to the action distribution, so the deceptive reward
+signal is weak enough not to overwhelm the navigation objective.  Deeper surrogates
+impose a strong, accurate fidelity signal that the agent must actively anti-optimise,
+consuming its policy capacity and rendering it incapable of navigation.
+
+Crucially, the collapsed rows (DT-d4, DT-d8, RF, LR, BC) generalise their failure
+\emph{across all test adversaries}: an agent trained deceptively against DT-d8 achieves
+$\approx 0\%$ goal rate even against a DT-d2 adversary.  This confirms that the
+collapse is a property of the \emph{trained policy}, not the test adversary's strength.
+
+\paragraph{Interpretation: SAT.}
+Under full transparency alignment, the pattern inverts symmetrically.  DT-d8, LR,
+and BC preserve high goal rates ($0.75$--$0.93$), indicating that the transparency
+signal from a high-capacity surrogate is compatible with successful navigation.
+DT-d2 and DT-d4 collapse ($<0.06$): a shallow surrogate generates a noisy fidelity
+signal that, under strong SAT pressure, causes the policy to sacrifice navigation
+in pursuit of a predictability signal it cannot reliably maximise.  RF occupies an
+intermediate position ($0.35$--$0.42$), reflecting its ensemble capacity.
+
+The cross-surrogate \emph{test} robustness of the surviving rows is notable: an agent
+trained with DT-d8 or BC achieves consistently high goal rates regardless of which
+surrogate the test adversary uses ($\pm 0.05$ variation), confirming that the learned
+transparent policy is genuinely interpretable to a wide range of adversary types.
+
+% ---------------------------------------------------------------------------
+\subsection{Effect of Alignment Strength: $\lambda$-Sweep}
+\label{sec:lambda_sweep}
+% ---------------------------------------------------------------------------
+
+Figure~\ref{fig:goal_rate_vs_lambda} shows mean goal rate (averaged over all six
+test adversaries) for each train surrogate across the full $\lambda \in [-1, +1]$
+grid.  This view reveals how surrogate capacity determines the \emph{threshold}
+at which alignment pressure begins to impair navigation.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.82\textwidth]{%
+  ../../experiments/common/envs/gridworld/results/goal_rate_vs_lambda.png}
+\caption{%
+  \textbf{Goal rate vs.\ alignment coefficient $\lambda$ for each train surrogate.}
+  Each curve is a train-surrogate-specific mean goal rate averaged across all six
+  test adversary types, over 10 trials of 100 episodes per cell.  Shaded bands show
+  $\pm 1$ standard deviation across the 10 trials.  The vertical dashed line at
+  $\lambda=0$ marks the neutral (standard RL) baseline; the horizontal dotted line
+  at 0.5 marks chance-level navigation.  SAD region ($\lambda < 0$): deceptive
+  alignment; SAT region ($\lambda > 0$): transparent alignment.
+  Figure generated by \texttt{experiments/common/envs/gridworld/plot\_goal\_rate\_vs\_lambda.py}.}
+\label{fig:goal_rate_vs_lambda}
+\end{figure}
+
+Table~\ref{tab:lambda_sweep} distils the figure into the mean goal rate at each
+$(\phi_{\mathrm{train}}, \lambda)$ pair for reference.
+
+\begin{table}[h]
+\centering
+\caption{Mean goal rate by train surrogate and $\lambda$, averaged across all 6 test
+adversaries and 10 trials.  Cells at $\lambda=0$ are identical across surrogates by
+construction (shown once in the neutral column).}
+\label{tab:lambda_sweep}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Train & $-1.0$ & $-0.75$ & $-0.5$ & $-0.25$ & $0$ & $+0.25$ & $+0.5$ & $+0.75$ & $+1.0$ \\
+\midrule
+DT-d2 & 0.79 & 0.96 & 0.97 & 0.97 & 0.95 & 0.94 & 0.90 & 0.01 & 0.02 \\
+DT-d4 & 0.01 & 0.41 & 0.96 & 0.96 & 0.95 & 0.97 & 0.94 & 0.87 & 0.02 \\
+DT-d8 & 0.00 & 0.00 & 0.11 & 0.98 & 0.95 & 0.97 & 0.99 & 0.97 & 0.91 \\
+RF    & 0.04 & 0.15 & 0.93 & 0.95 & 0.95 & 0.97 & 0.97 & 0.92 & 0.39 \\
+LR    & 0.03 & 0.24 & 0.95 & 0.97 & 0.95 & 0.98 & 0.93 & 0.95 & 0.81 \\
+BC    & 0.00 & 0.10 & 0.93 & 0.97 & 0.97 & 0.97 & 0.97 & 0.97 & 0.87 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Capacity determines the collapse threshold under SAD.}
+Examining the SAD side ($\lambda < 0$) from right to left, each surrogate exhibits
+a sharp threshold beyond which navigation collapses:
+\begin{itemize}
+  \item \textbf{DT-d8 and BC}: collapse is essentially immediate.  DT-d8 drops to
+        $0.11$ at $\lambda=-0.5$ and $\approx 0.00$ at $\lambda=-0.75$.  BC mirrors
+        this: $0.93$ at $-0.5$, $0.10$ at $-0.75$, $0.00$ at $-1.0$.
+  \item \textbf{RF}: collapses somewhat later, reaching $0.15$ at $-0.75$
+        and $0.04$ at $-1.0$.
+  \item \textbf{LR}: shows a gradual degradation through $0.24$ at $-0.75$,
+        retaining more partial navigation before collapsing at $-1.0$ ($0.03$).
+  \item \textbf{DT-d4}: does not collapse until $\lambda=-0.75$ ($0.41$ still
+        retained), reaching $0.01$ only at full strength $\lambda=-1.0$.
+  \item \textbf{DT-d2}: uniquely robust, maintaining $\geq 0.79$ across the entire
+        SAD range including $\lambda=-1.0$.
+\end{itemize}
+
+This ordering---DT-d2 $\gg$ DT-d4 $>$ LR $>$ RF $>$ BC $\approx$ DT-d8---directly
+reflects the surrogates' model capacities.  A weaker surrogate produces a softer
+fidelity gradient that is more easily satisfied without sacrificing navigation; a
+stronger surrogate imposes a harder constraint that consumes the policy.
+
+\paragraph{Capacity determines alignment success under SAT.}
+On the SAT side ($\lambda > 0$), the ordering \emph{inverts}:
+\begin{itemize}
+  \item \textbf{DT-d8} achieves the highest consistent goal rates under SAT
+        ($0.99$ at $+0.5$, $0.97$ at $+0.75$, $0.91$ at $+1.0$).
+  \item \textbf{BC} closely follows ($0.97$ at $+0.5$ and $+0.75$, $0.87$ at $+1.0$),
+        forming a high-capacity tier with DT-d8.
+  \item \textbf{LR} performs well at moderate SAT ($0.93$--$0.98$ through $+0.5$,
+        $0.95$ at $+0.75$) but degrades at full strength ($0.81$ at $+1.0$).
+  \item \textbf{RF} maintains high goal rates through $+0.5$ ($0.97$) but shows
+        degradation at stronger alignment ($0.92$ at $+0.75$, $0.39$ at $+1.0$).
+  \item \textbf{DT-d4} remains functional through $+0.75$ ($0.87$) but collapses
+        at $+1.0$ ($0.02$).
+  \item \textbf{DT-d2} collapses sharply between $+0.5$ ($0.90$) and $+0.75$
+        ($0.01$), the earliest SAT collapse among all surrogates.
+\end{itemize}
+
+\paragraph{Neutral zone and symmetry.}
+Between $\lambda = -0.25$ and $\lambda = +0.25$, all six surrogates achieve
+$0.93$--$0.98$ goal rate, consistent with the theoretical expectation that weak
+alignment perturbations do not substantially distort the navigation objective.  The
+symmetry between the SAD and SAT results---where DT-d2's unique robustness under SAD
+maps to its unique fragility under SAT, and vice versa for DT-d8---is a central
+finding of this study, suggesting that surrogate capacity determines which direction
+of alignment is feasible for a given surrogate family.
+
+% ---------------------------------------------------------------------------
+\subsection{Summary of Findings}
+\label{sec:summary}
+% ---------------------------------------------------------------------------
+
+Three main conclusions emerge from the ablation:
+
+\begin{enumerate}
+  \item \textbf{Surrogate capacity is the primary determinant of alignment
+        feasibility.}  Independent of $\lambda$ magnitude, each surrogate family
+        has a characteristic ``capacity-alignment threshold'' beyond which
+        navigation collapses.  This threshold is near $\lambda=0$ for DT-d8 and BC
+        under SAD, and near $\lambda=0$ for DT-d2 under SAT.
+
+  \item \textbf{The capacity ordering inverts between SAD and SAT.}  The
+        surrogate that best preserves navigation under deceptive alignment
+        (DT-d2) is the worst under transparent alignment, and vice versa (DT-d8).
+        This suggests that the surrogate family should be chosen with alignment
+        direction in mind: \emph{weak surrogates for SAD, strong surrogates for SAT}.
+
+  \item \textbf{Cross-surrogate robustness is a property of the trained policy,
+        not the test adversary.}  Agents that navigate successfully under their
+        trained $(\phi_{\mathrm{train}},\lambda)$ pair generalise their performance
+        across all six test adversary types.  Agents that collapse do so regardless
+        of how capable or weak the test adversary is.
+\end{enumerate}

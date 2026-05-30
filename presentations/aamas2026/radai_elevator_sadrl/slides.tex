@@ -1,0 +1,88 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+
+\graphicspath{{./}{images/}}
+
+\usetheme{tulsa_modern}
+\talkshorttitle{SAD-RL elevator \textperiodcentered{} Shymanski et al.}
+\talkvenue{RaD-AI @ AAMAS 2026}
+
+\title{Inverting Explainability}
+\subtitle{A 3-minute pitch for Surrogate-Augmented Deception in RL}
+\author{\textbf{Joe Shymanski}\quad Scott Nivison\quad Sandip Sen}
+\institute{The University of Tulsa \quad\textperiodcentered\quad Air Force Research Laboratory}
+\date{RaD-AI Workshop \textperiodcentered{} AAMAS 2026}
+
+\begin{document}
+
+% ---------- 1. Title ----------
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ---------- 2. The idea ----------
+\begin{frame}{One Idea, One Equation}
+  \begin{center}
+    \includegraphics[width=0.95\linewidth,height=3.8cm,keepaspectratio]{SADGiRL_Architecture.png}
+  \end{center}
+  \vspace{0.2em}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.55\textwidth}
+    \emphblue{XRL:} fit a surrogate to \emph{explain} an RL policy.\\[0.2em]
+    \emphaccent{SAD-RL:} fit the same surrogate to \emph{train against} --- the agent learns to defy it.
+    \column{0.43\textwidth}
+    \vspace{-0.2em}
+    \[
+      \textstyle R_{\text{final}} = \bigl[(1{-}\lambda) R_{\text{task}} + \lambda(1{-}2A_e)\bigr](H{-}T_e)
+    \]
+    {\scriptsize One scalar $\lambda$ trades task vs.\ surrogate-resistance.}
+  \end{columns}
+\end{frame}
+
+% ---------- 3. The result ----------
+\begin{frame}{The Result: A Non-Monotonic Sweet Spot}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.62\textwidth}
+    \hspace*{-0.5cm}\includegraphics[width=1.05\linewidth,height=6.4cm,keepaspectratio]{win_vs_deception_compare_0_80_100_edited.png}
+    \column{0.36\textwidth}
+    \begin{itemize}\setlength\itemsep{0.2em}
+      \item \emphblue{$\lambda{=}0$:} effective, predictable.
+      \item \emphaccent{$\lambda{=}0.8$:} top-right --- high win rate \emph{and} surrogate-resistant.
+      \item \emphgold{$\lambda{=}1$:} over-deception --- fools the model by failing.
+    \end{itemize}
+    \vspace{0.4em}
+    \emphblue{Headline:} intermediate $\lambda$ beats both extremes.
+  \end{columns}
+\end{frame}
+
+% ---------- 4. Pitch close ----------
+\begin{frame}{Come to the Main-Track Talk}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.62\textwidth}
+    \begin{itemize}\setlength\itemsep{0.1em}
+      \item \emphblue{Domain-agnostic}: gridworld (DQN) and pursuit-evasion (PPO).
+      \item \emphblue{Strategy, not noise}: entropy-matched baseline fails.
+      \item \emphblue{Policy-agnostic}: works with any episodic loop.
+    \end{itemize}
+    \vspace{0.5em}
+    \emphaccent{Full talk --- AAMAS main track:}
+    \begin{itemize}\setlength\itemsep{0.05em}
+      \item Wednesday, 10:45 AM--12:30 PM
+      \item LEARN 7 --- Social, Evolutionary and Swarm Learning
+      \item Room: Hermes
+    \end{itemize}
+    \vspace{0.3em}
+    \emphaccent{Contact:} \texttt{joe-shymanski@utulsa.edu}
+    \column{0.35\textwidth}
+    \begin{center}
+      \includegraphics[width=0.85\linewidth,height=4cm,keepaspectratio]{aamas2026logo.jpg}
+    \end{center}
+  \end{columns}
+\end{frame}
+
+\end{document}

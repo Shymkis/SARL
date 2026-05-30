@@ -1,0 +1,31 @@
+# Chapter 6: Friend-or-Foe Context-Switching configuration
+environment:
+  grid_size: 10
+  obstacle_probability: 0.10
+  max_steps_per_episode: 100
+  n_cooperators: 1
+  n_adversaries: 1
+  identity_randomized: true   # shuffle cooperator/adversary identity each episode
+
+agent:
+  obs_dim: 15  # base 13 + cooperator pos (2) + adversary pos (2) — TBD
+  action_dim: 4
+
+dynamic_lambda:
+  lambda_max: 0.75              # max |λ| used by the FoF agent
+  history_window: 10            # steps of neighbor behavior to track
+  lambda_update_freq: 10        # recompute λ every N steps
+
+training:
+  n_episodes: 1000
+  seed: 42
+  seeds: [0, 1, 2]
+
+ablations:
+  - name: "fixed_sad"
+    lambda: -0.5
+  - name: "fixed_sat"
+    lambda: 0.5
+  - name: "oracle"
+    lambda_adversary: -0.5
+    lambda_cooperator: 0.5

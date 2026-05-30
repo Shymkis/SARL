@@ -1,0 +1,31 @@
+# Chapter 2: SAD-RL — AGW configuration
+environment:
+  grid_size: 10
+  obstacle_probability: 0.15
+  max_steps_per_episode: 100
+
+agent:
+  obs_dim: 13
+  action_dim: 4
+  lr: 1.0e-3
+  gamma: 0.99
+  batch_size: 64
+  memory_size: 10000
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay: 0.995
+  target_update: 10
+
+training:
+  n_episodes: 1000
+  surrogate_update_freq: 10
+  surrogate_window: 500
+
+evaluation:
+  n_trials: 5
+  n_episodes_per_trial: 100
+  refit_freq: 10
+
+lambda_values: [-1.0, -0.75, -0.5, -0.3, -0.25, -0.1, 0.0, 0.1, 0.25, 0.3, 0.5, 0.75, 1.0]
+surrogate_key: "dt_d4"
+seeds: [0, 1, 2]

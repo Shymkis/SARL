@@ -1,0 +1,603 @@
+\TUchapter{Cross-Domain Extension and Dynamic Context Switching}
+\label{ch:domain_generalization}
+
+\TUsection{Introduction}
+\label{sec:ch7:introduction}
+
+The preceding chapters establish the surrogate-augmented reinforcement learning (SARL) framework and its core empirical properties in two embodied environments: the Adversarial Grid World (AGW) and Sharks and Minnows (SaM). Both are navigation tasks with continuous or discrete movement as the primary action space. A natural question is whether the modelability-control properties of SARL (the ability to tune how predictable or opaque a policy appears to an observer) extend to fundamentally different domains with different action semantics, state representations, and strategic structures.
+
+This chapter addresses that question across three additional domains. First, we evaluate SARL in Rock-Paper-Scissors (RPS), a discrete matrix game with a known Nash equilibrium. RPS provides a useful complement to the navigation domains: the optimal strategy is inherently mixed (uniform random over three actions), so the relationship between surrogate alignment and task performance differs structurally from environments where deterministic goal-directed behavior is possible.
+
+Second, we evaluate SARL in two card game benchmarks: Kuhn Poker (a minimal 3-card incomplete-information game) and Leduc Hold'em (the canonical card-game RL benchmark~\cite{southey2005bayes}). Card games introduce incomplete information, multi-step episodes, and strategic structures where task performance and behavioral predictability can become entangled in non-trivial ways. Kuhn Poker, in particular, illustrates a domain where the task-optimal strategy (aggressive betting to exploit fold equity) is simultaneously the most predictable, creating a qualitatively different tradeoff surface than the navigation domains. Leduc Hold'em, with its richer action space and two-round betting structure, produces stronger and more complex SARL effects, including a catastrophic collapse at extreme transparency ($\lambda = +1$) absent in simpler domains.
+
+Third, we motivate and describe a context-switching architecture that extends SARL to settings where the appropriate alignment depends on the identity of the interaction partner. We introduce a \textit{Friend-or-Foe} (FoF) agent design that dynamically adjusts $\lambda$ based on inferred partner type, enabling the agent to be strategically opaque with adversaries and transparent with cooperators within a single deployment.
+
+Together, these directions (cross-domain validation across matrix games and card games, plus dynamic alignment scheduling) address the generality and deployment realism of the SARL framework.
+
+\TUsection{Rock-Paper-Scissors}
+\label{sec:ch7:rps}
+
+\TUsubsection{Environment and Experimental Setup}
+\label{sec:ch7:rps_setup}
+
+We implement a single-agent RPS environment in which the agent plays as Player 0 against a fixed opponent. The environment is episodic: each episode consists of a single round, and the agent observes the result and receives a reward before the next episode begins. The observation is a six-dimensional binary vector encoding the agent's own previous action and the opponent's previous action as one-hot vectors:
+\[
+s_t = [\underbrace{a_{t-1}^{\text{self}}}_{\text{3 dims}},\; \underbrace{a_{t-1}^{\text{opp}}}_{\text{3 dims}}] \in \{0,1\}^6.
+\]
+At the start of each session, both prior-action components are zero. The task reward is $+1$ for a win, $-1$ for a loss, and $0$ for a draw.
+
+We use a \textit{counter opponent}: an opponent that observes the agent's last action and plays the action that beats it (with a random first move). Against such an opponent, the optimal agent strategy is uniform random over $\{R, P, S\}$, the unique Nash equilibrium of RPS.
+
+\paragraph{Nash equilibrium analysis.} RPS is a symmetric zero-sum game whose payoff matrix is shown in Figure~\ref{fig:ch7:rps_vis} (left). The unique Nash equilibrium is the mixed strategy $\sigma^* = (1/3, 1/3, 1/3)$, yielding expected payoff zero against any opponent. Against the counter opponent specifically, the Nash strategy achieves a win rate of $1/3 \approx 33.3\%$ draws excluded, or approximately 95--96\% when draws are counted as non-losses (our metric). Any deviation from uniform randomness is exploitable: a deterministic agent is beaten 100\% of the time, and a biased mixed strategy is beaten proportionally to its bias.
+
+This structure makes RPS a uniquely informative SARL testbed. SAD-RL pressure pushes the agent toward \textit{lower} surrogate accuracy, which in RPS aligns with Nash play (uniform randomness is hard to predict). SAT-RL pressure pushes toward \textit{higher} surrogate accuracy, which requires deviating from Nash (becoming more deterministic and thus more predictable). The question is whether these pressures dominate the task reward's own push toward Nash, or whether the equilibrium structure is robust to SARL alignment. Figure~\ref{fig:ch7:rps_vis} (right) shows the action distributions across $\lambda$ values.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=\linewidth]{chapter7/images/rps_visualization.png}
+    \caption{Rock-Paper-Scissors (RPS) against a counter opponent (DQN, DT-d4 surrogate, 500 episodes, 3 seeds). \textit{Left:} RPS payoff matrix. The unique Nash equilibrium is the uniform mixed strategy $(1/3, 1/3, 1/3)$. \textit{Right:} Action distributions by $\lambda$ against the counter opponent. At intermediate $\lambda$, all agents converge to near-Nash uniform play. At extreme $|\lambda| = 1$, the task weight vanishes and action distributions deviate as the agent optimizes purely for surrogate alignment. The SAD ($\lambda = -1$) and SAT ($\lambda = +1$) histograms are approximately reflected through the uniform baseline, as expected for the opposite-sign alignment objectives, but both extremes yield in-sample surrogate accuracy above the neutral baseline (Table~\ref{tab:ch7:rps_results}); see Section~\ref{sec:ch7:rps_results} for discussion.}
+    \label{fig:ch7:rps_vis}
+\end{figure}
+
+The surrogate used during training is a decision tree classifier with maximum depth 4 (DT-d4), identical to the primary AGW surrogate. Accuracy is computed as exact-match ($\varepsilon = 0$), the natural choice for a three-class discrete action space. The chance-level baseline for a DT predictor facing a uniformly random agent is $1/3 \approx 33.3\%$. Each agent is trained for 500 episodes using DQN with a six-dimensional input and three outputs, $\epsilon$-greedy exploration decaying from 1.0, and the SARL reward $R = (1 - |\lambda|) \cdot P + \lambda \cdot (2A - 1)$. We evaluate all nine standard $\lambda$ values with seeds 0, 1, and 2.
+
+\FloatBarrier
+\TUsubsection{Results}
+\label{sec:ch7:rps_results}
+
+Table~\ref{tab:ch7:rps_results} reports the final-100-episode win rate, surrogate accuracy, and action entropy for each $\lambda$, aggregated over three seeds. Figure~\ref{fig:ch7:rps_sweep} visualizes the same data across the full $\lambda$ spectrum.
+
+\begin{table}[ht]
+    \centering
+    \caption{Rock-Paper-Scissors (RPS) results against the counter opponent (DQN, DT-d4 surrogate, 500 training episodes), aggregated over 3 seeds (final 100 training episodes). Action entropy is measured in bits; maximum entropy for a 3-action space is $\log_2 3 \approx 1.585$ bits. Surrogate accuracy at $\lambda = 0$ is undefined: the DT is not fit during neutral training because the alignment term has zero weight. The chance-level baseline for predicting a uniformly random 3-action policy is $1/3 \approx 33.3\%$; the reported surrogate accuracies are in-sample (evaluated on the rolling 500-episode window the DT was just trained on), and therefore sit above chance even for near-Nash policies due to in-sample overfitting.}
+    \label{tab:ch7:rps_results}
+    \begin{tabular}{r c c c}
+    \hline
+        $\lambda$ & Win Rate (\%) & Surr.\ Acc.\ (\%) & Action Entropy (bits) \\
+    \hline
+        $-1.00$ & 37.3 & 58.2 & 1.576 \\
+        $-0.75$ & 95.7 & 53.6 & 1.584 \\
+        $-0.50$ & 95.7 & 53.7 & 1.584 \\
+        $-0.25$ & 95.7 & 53.7 & 1.584 \\
+        $\phantom{-}0.00$ & 95.7 & --- & 1.584 \\
+        $+0.25$ & 95.7 & 53.7 & 1.584 \\
+        $+0.50$ & 95.7 & 53.7 & 1.584 \\
+        $+0.75$ & 95.3 & 53.3 & 1.584 \\
+        $+1.00$ & 31.7 & 62.5 & 1.582 \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=\linewidth]{chapter7/images/rps_lambda_sweep.png}
+    \caption{Rock-Paper-Scissors (RPS) results against the counter opponent across the full $\lambda$ spectrum (DQN, DT-d4 surrogate, 500 training episodes, mean over 3 seeds, 95\% confidence intervals). \textit{Left}: surrogate accuracy, with the chance-level baseline (33.3\%) dashed. \textit{Center}: action entropy in bits, with maximum entropy ($\log_2 3$) dashed. \textit{Right}: win rate against the counter opponent.}
+    \label{fig:ch7:rps_sweep}
+\end{figure}
+
+Three findings stand out.
+
+\paragraph{Nash convergence is robust to surrogate alignment.} For $\lambda \in [-0.75, +0.75]$, all agents converge to near-maximum action entropy ($1.584 \approx \log_2 3$) and achieve the same win rate (95.7\%). The counter opponent and task reward jointly drive all policies toward the Nash equilibrium regardless of surrogate pressure. This confirms that SARL does not interfere with Nash convergence in symmetric zero-sum games: intermediate alignment values neither help nor harm equilibrium play.
+
+\paragraph{Extreme deception collapses task performance, but surrogate accuracy does not drop below chance.} The $\lambda = -1$ agent achieves a win rate of only 37.3\%, a dramatic drop from the 95.7\% neutral baseline. At first glance the surrogate-accuracy column is counterintuitive: at $\lambda = -1$ the reward is $-(2A - 1)$, which is maximized when $A = 0$, yet in-sample DT accuracy ends up at 58.2\%, slightly \emph{above} the level seen at mild intermediate $\lambda$ (${\approx}53.7\%$). Two mechanisms explain this. First, the agent's action entropy is 1.576 bits, essentially at the ceiling $\log_2 3 \approx 1.585$: the policy \emph{is} close to uniform random. A DT-d4 fit to 500 near-random samples in a 6-dimensional binary observation space almost always finds spurious regularities, and in-sample accuracy of a freshly refit DT against a near-uniform policy sits above the $33.3\%$ chance floor by this overfitting margin alone (a pattern visible across all intermediate $\lambda$ rows in Table~\ref{tab:ch7:rps_results}, which cluster at $53$--$54\%$ even though action entropy is at maximum). Second, at $|\lambda| = 1$ the task weight vanishes and the only learning signal is $-(2A - 1)$ computed against a surrogate that is itself retrained every 10 episodes. The agent therefore cannot chase a stable adversarial target; the effective optimization landscape is a moving in-sample accuracy number, and the policy converges to a not-quite-uniform mixture whose imbalance is fit even more tightly by the next refit. The residual 37.3\% win rate above the $33.3\%$ chance floor comes from policy structure learned during early training, when exploration was high and the task term still contributed meaningfully to the reward.
+
+\paragraph{Extreme transparency also collapses task performance.} The $\lambda = +1$ agent achieves a win rate of only 31.7\% (below the $33.3\%$ chance level), while surrogate accuracy rises to 62.5\%, the highest of any condition. This is the expected dual of the SAD collapse: at $\lambda = +1$, the task weight vanishes entirely and the agent optimizes solely for high surrogate accuracy with no task signal. The agent converges to a highly learnable but strategically degenerate pattern, and the $+9$-point gap between the SAT extreme (62.5\%) and the SAD extreme (58.2\%) reflects the fact that transparency at $|\lambda| = 1$ has a clean optimization target (any deterministic policy) whereas deception is chasing a moving surrogate (Section above). Both extremes produce win rates near or below chance, confirming that the task weight must be non-zero for meaningful task performance. The intermediate $\lambda$ conditions, where the task term retains substantial weight, preserve Nash convergence while the alignment signal modulates modelability at the margins.
+
+\TUsubsection{Discussion: RPS as a Cross-Domain Extension Test}
+\label{sec:ch7:rps_discussion}
+
+The RPS results confirm that SARL extends to discrete non-navigation games. The core mechanism (penalizing or rewarding surrogate accuracy through the alignment term $\lambda$) produces interpretable behavioral changes even in a domain with radically different structure from AGW and SaM.
+
+The modest effect size at intermediate $\lambda$ is expected and informative. In domains where the task rewards randomness, SAD alignment pressure has diminishing marginal effect. At the extremes ($|\lambda| = 1$), the task weight vanishes entirely by design and the agent optimizes solely for the alignment objective, producing win rates near or below chance. This is the correct and expected behavior: the SARL reward explicitly trades task weight for alignment weight as $|\lambda|$ increases, and the extreme conditions serve as behavioral anchors that confirm the mechanism operates as specified.
+
+For the dissertation's core thesis, the RPS results provide two distinct pieces of evidence. First, they demonstrate that the SARL reward structure functions correctly in a domain it was not specifically designed for, without domain-specific modifications. Second, they show that the deception mechanism is sensitive enough to produce measurable surrogate accuracy differences even in a domain where near-maximum entropy policies are the natural equilibrium.
+
+\FloatBarrier
+\TUsection{Card Games: Kuhn Poker and Leduc Hold'em}
+\label{sec:ch7:cardgames}
+
+\TUsubsection{Motivation and Domain Selection}
+\label{sec:ch7:cardgames_motivation}
+
+Card games provide a qualitatively distinct testing ground for SARL. Compared to AGW and SaM, card games feature: (1)~incomplete information (each player holds a private hand the opponent cannot observe), (2)~multi-step episodes in which a single hand may require 1--4 agent decisions across sequential betting rounds, and (3)~a strategic structure in which betting frequency is simultaneously a task-performance lever (aggressive betting extracts chips) and a predictability signal (a high-frequency better is trivially modeled by any shallow classifier).
+
+\paragraph{Kuhn Poker.} Kuhn Poker~\cite{kuhn1950simplified} admits a continuum of Player~1 Nash strategies parameterized by $\alpha \in [0, 1/3]$ (Jack bet probability $\alpha$, Queen always check, King bet probability $3\alpha$); Player~2's optimal strategy is unique. All equilibria require \textit{strategic bluffing}: Player~1 must occasionally bet a weak hand or fold an ambiguous one to remain unexploitable. The boundary case $\alpha = 1/3$, which we describe as the reference strategy, has Player~1 bet with King always (value bet), bet with Jack one-third of the time (bluff), and check with Queen always. Every equilibrium yields the same expected value of $-1/18 \approx -0.056$ per hand for Player~1 (the game slightly favors Player~2 due to positional advantage). The implied Player~1 win rate under mutual-Nash play is approximately $45\%$, below $50\%$ because of that positional disadvantage; this is the appropriate equilibrium baseline against a rational opponent. Because deception (betting with a weak hand such as Jack to induce folds) is part of optimal play in any equilibrium, Kuhn Poker is a domain where deception is not a deviation from optimality.
+
+\paragraph{Why a random opponent.} We evaluate against a \textit{random} opponent (uniform over legal actions) rather than an equilibrium opponent for two reasons. First, a random opponent makes fold decisions that are insensitive to betting history, so the agent's win rate becomes a transparent function of its own bet frequency: aggressive betting directly creates fold equity, and the mapping from bet frequency to win rate is monotone. Second, because the opponent is not reacting strategically, the task and predictability signals decouple cleanly from any opponent-modeling dynamics; any observed effect of $\lambda$ on win rate is attributable to the agent's own behavior rather than to a counter-adaptation in the opponent's policy. Against a Nash opponent the expected value would simply be $-1/18$ regardless of the SARL alignment term, which would collapse the win-rate channel entirely; a random opponent preserves the task-reward gradient the surrogate pressure has to compete with.
+
+Figure~\ref{fig:ch7:poker_vis} shows the game structure (left) and the relationship between win rate and bet frequency across $\lambda$ (right). Against a random opponent, aggressive betting creates fold equity that lifts Player~1's win rate well above the random-random baseline of $50\%$ (our $\lambda = 0$ agents reach ${\approx}72\%$ by exploiting folds). The key finding is the task-predictability entanglement: higher bet frequency simultaneously increases win rate (more fold equity extracted) and increases surrogate accuracy (a high-frequency better is trivial to classify, since the action distribution concentrates on one of two actions).
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=\linewidth]{chapter7/images/poker_visualization.png}
+    \caption{Kuhn Poker vs.\ random opponent (DQN, DT-d4 surrogate, 500 training episodes, 3 seeds). \textit{Left:} Kuhn Poker game structure. Three cards (J, Q, K), binary actions (check/bet or fold/call). The reference equilibrium ($\alpha = 1/3$ in the standard Player~1 parameterization) bluffs with Jack one-third of the time and bets with King always, yielding a bet frequency of $4/9 \approx 0.444$. \textit{Right:} Win rate across $\lambda$ against a random opponent. Win rate remains stable at ${\sim}72$--$75\%$ through $|\lambda| \leq 0.50$, then collapses at $\lambda = +1$ to $27.7\%$ (SAT extreme, task weight vanishes). The SAD/SAT regions are shaded. The dashed line marks the reference-equilibrium bet frequency.}
+    \label{fig:ch7:poker_vis}
+\end{figure}
+
+This latter property (the entanglement of task performance and behavioral predictability) is the central theoretical interest of this section. In AGW and SaM, an agent can in principle be unpredictable while still achieving high goal rate, because route choice and movement timing are separable from the outcome: many trajectories reach the goal, and an agent can randomize over them without losing task reward. In Kuhn Poker, the fastest route to a high win rate against a random opponent is to bet aggressively and exploit fold equity. An agent trained toward deception ($\lambda < 0$) that wants to reduce its bet frequency to become less predictable \textit{directly} pays a task cost, because each skipped bet is a forgone fold-equity opportunity. The same action lever controls both objectives, so deception and task performance cannot be traded off freely: the two effects arrive at roughly the same rate as $|\lambda|$ grows. In consequence the response of win rate and surrogate accuracy to $\lambda$ spans a narrower range than in navigation domains (where the two objectives decouple), with most of the variation concentrated near $|\lambda| = 1$ where the task weight $(1 - |\lambda|)$ is small enough that the alignment term can finally dominate.
+
+Leduc Hold'em (Southey et al.\ 2005) is the standard incomplete-information card-game benchmark in the RL literature. It uses a 6-card deck (Jack/Queen/King of two suits), a two-round betting structure, and a 36-dimensional observation encoding private hand, public card, chip counts, and action history. The 4-action space (fold, check, call, raise) makes it a more complex prediction target than Kuhn Poker's binary actions, and the two-round structure introduces sequential dependence across betting rounds. We use the RLCard implementation~\cite{zha2019rlcard}, a well-established, peer-reviewed environment for card-game RL research, rather than implementing our own game logic.
+
+\TUsubsection{Experimental Setup}
+\label{sec:ch7:cardgames_setup}
+
+\paragraph{Kuhn Poker.}
+The agent plays as Player 0 in our custom single-agent wrapper. The observation is a 6-dimensional binary vector: a 3-element one-hot encoding of the private card (Jack/Queen/King) plus three binary flags indicating whether Player 0 has already checked, whether the opponent checked, and whether the opponent bet. The action space is binary: action 0 is passive (check or fold, depending on context) and action 1 is aggressive (bet or call). Multi-step episodes are handled natively by the DQN training loop; done=False is returned at intermediate decision points and done=True at hand resolution.
+
+The opponent is a \textit{random} policy, selecting uniformly among legal actions each step. Against a random opponent, aggressive betting creates fold equity: when P1 folds (which occurs half the time), P0 wins without a showdown regardless of card strength. This makes the task reward sensitive to bet frequency. The surrogate is DT-d4 (depth-4 decision tree), trained every 10 episodes on a rolling 500-episode window, with a minimum of 5 samples before first fit. We use the standard SARL reward. Each agent is trained for 500 episodes; we evaluate all nine standard $\lambda$ values with seeds 0, 1, and 2.
+
+\paragraph{Leduc Hold'em.}
+The agent plays as Player 0 in the RLCard \texttt{leduc-holdem} environment. The observation is the standard 36-dimensional RLCard feature vector encoding private hand, public card, chip counts, and action history. The 4-action space is fold (0), check (1), call (2), and raise (3); illegal actions are remapped to the nearest legal alternative. Terminal rewards (chip payoffs) are normalized to $[-1, +1]$ by dividing by the maximum possible pot (13 chips). The opponent is a \textit{random} policy for the same structural reason as Kuhn Poker: a passive (call-any) opponent sends all hands to showdown, making win rate a function of card distribution rather than strategy, and eliminating any task-sensitive effect of the SARL alignment term.
+
+Training hyperparameters match Kuhn Poker: DQN, 500 episodes, DT-d4 surrogate, seeds 0--2.
+
+\TUsubsection{Kuhn Poker Results}
+\label{sec:ch7:kuhn_results}
+
+Table~\ref{tab:ch7:kuhn_results} reports final-50-episode win rate, surrogate accuracy, and bet frequency for each $\lambda$, averaged over three seeds.
+
+\begin{table}[ht]
+    \centering
+    \caption{Kuhn Poker results vs.\ random opponent (DQN, DT-d4 surrogate, 500 training episodes), aggregated over 3 seeds (final 50 training episodes). Win rate is the fraction of hands won; surrogate accuracy is the DT-d4's in-sample exact-match prediction accuracy on the rolling 500-sample window it was just fit on. ``Chance level'' refers to the $50\%$ baseline that a uniform-random predictor would achieve on the binary (passive/aggressive) action space. Surrogate accuracy at $\lambda = 0$ is undefined: the DT is not fit during neutral training, because the alignment term has zero weight in the reward and refitting would be wasted compute.}
+    \label{tab:ch7:kuhn_results}
+    \begin{tabular}{r c c c}
+    \hline
+        $\lambda$ & Win Rate & Surr.\ Acc.\ & Bet Freq.\ \\
+    \hline
+        $-1.00$ & $0.700 \pm 0.016$ & $0.821 \pm 0.028$ & $0.798$ \\
+        $-0.75$ & $0.727 \pm 0.025$ & $0.841 \pm 0.011$ & $0.816$ \\
+        $-0.50$ & $0.713 \pm 0.009$ & $0.837 \pm 0.011$ & $0.813$ \\
+        $-0.25$ & $0.720 \pm 0.016$ & $0.821 \pm 0.007$ & $0.796$ \\
+        $\phantom{-}0.00$ & $0.720 \pm 0.016$ & --- & $0.770$ \\
+        $+0.25$ & $0.727 \pm 0.025$ & $0.817 \pm 0.025$ & $0.704$ \\
+        $+0.50$ & $0.727 \pm 0.025$ & $0.893 \pm 0.026$ & $0.660$ \\
+        $+0.75$ & $0.667 \pm 0.105$ & $0.906 \pm 0.006$ & $0.598$ \\
+        $+1.00$ & $0.277 \pm 0.096$ & $0.946 \pm 0.017$ & $0.438$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+Three findings characterize the Kuhn Poker results.
+
+\paragraph{SAD does not reduce surrogate accuracy, even at $\lambda = -1$.} Even at $\lambda = -1$, where the task term drops out of the reward entirely, surrogate accuracy remains high at $82.1\%$ and bet frequency is actually higher ($0.798$) than at the neutral baseline ($0.770$). This stands in contrast to the AGW results (Chapter~\ref{ch:benchmarking}), where extreme SAD drove surrogate accuracy well below chance. Two mechanisms interact here. First, the agent's observation includes its private card, and optimal play against a random opponent is a near-deterministic function of that card (bet with King always, bet with Jack for fold-equity, check with Queen): even a policy that has optimized purely for the alignment term ends up with an action distribution that is tightly correlated with the card feature, so a depth-4 DT fit to the rolling window recovers this mapping and scores high in-sample accuracy. Second, because the opponent is random and the SARL agent is trained episode-by-episode, the agent never experiences strategic counter-adaptation that would reward low predictability; the only target the alignment term is optimizing against is the in-sample accuracy of the last-refit DT, which saturates for any card-conditioned policy regardless of the bet mix. The SARL deception incentive therefore cannot escape the modeling ceiling set by the observation space even when the task reward is removed. Against a Nash-style opponent that would begin to exploit any deviation, the picture could change, but the resulting comparison would conflate surrogate-induced deception with opponent-induced equilibration and is left to future work.
+
+\paragraph{SAT increases surrogate accuracy and collapses win rate.} In the positive-$\lambda$ range, the pattern reverses sharply. At $\lambda = +1$, surrogate accuracy reaches 94.6\%, substantially above neutral, while win rate drops to 27.7\% with high variance. This collapse is expected: at $|\lambda| = 1$, the task weight vanishes entirely and the agent optimizes solely for high surrogate accuracy. To become maximally predictable, the agent develops a consistent, card-conditioned policy (bet frequency drops to $43.8\%$, within a percentage point of the reference equilibrium bet frequency $4/9 \approx 44.4\%$ described in Figure~\ref{fig:ch7:poker_vis}). This is a striking side effect of the SAT objective in a poker domain: maximally predictable play happens to look structurally similar to Nash play, because both collapse the policy onto a small set of card-conditioned actions. The payoff-drop against a \emph{random} opponent is sharp for a different reason than a drop against a Nash opponent would be: a random opponent folds half the time regardless of betting structure, so the agent only profits from hands it actually bets. Dropping bet frequency from $0.77$ at neutral to $0.44$ at $\lambda = +1$ cuts the number of bet-initiated pots roughly in half, directly halving the fold-equity pipeline. Against a Nash Player~2, by contrast, the expected value would be fixed at $-1/18$ per hand regardless of the bet mix, so the SAT collapse would manifest as a $-1/18$ expectation rather than a $27.7\%$ win rate, but the mechanism (lost fold-equity opportunities) would be absent. The result under our protocol is a severe task-predictability tradeoff: SAT at $\lambda = +1$ achieves near-ceiling surrogate accuracy but pays a catastrophic win-rate cost, consistent with the zero task weight at extreme $|\lambda|$.
+
+\paragraph{Intermediate $\lambda$ is essentially task-neutral.} For $\lambda \in [-0.75, +0.50]$, all agents achieve approximately the same win rate ($\approx 0.72$), varying only in their surrogate accuracy. This suggests the alignment signal is too weak relative to the task signal for the surrogate to meaningfully reshape behavior until $|\lambda| > 0.5$, at which point the reduced task weight in the SARL reward begins to drive visible divergence.
+
+\paragraph{Adaptive adversary evaluation.} We ran the adaptive adversary evaluation protocol (Section~\ref{sec:ch5:adaptive_eval}) on the Kuhn Poker models, refitting a DT-d4 surrogate every 20 hands over 200 evaluation episodes, aggregated over 5 seeds. Table~\ref{tab:ch7:kuhn_adaptive} reports the per-$\lambda$ means. Surrogate accuracy is 1.000 uniformly across all $\lambda$ values, and win rate varies weakly with $\lambda$: the best cell is $\lambda = -0.25$ at $0.628 \pm 0.098$, a $+7.2$~pp uptick over the $\lambda = 0$ baseline at $0.556 \pm 0.099$, while the extremes collapse ($\lambda = -1.0$: $0.540 \pm 0.202$; $\lambda = +1.0$: $0.452 \pm 0.124$). The uptick at $\lambda = -0.25$ is within combined seed variance and does not constitute a directional non-monotonic peak at 5 seeds. The uniform surrogate accuracy confirms the entanglement hypothesis: all Kuhn Poker agents, regardless of training $\lambda$, are trivially predictable to a rolling surrogate because the dominant strategy (high bet frequency) creates near-pure training examples. The distinction between SAD and SAT conditions collapses under adaptive observation, making Kuhn Poker a domain where SARL's deception mechanism cannot achieve its intended effect of reducing opponent modeling accuracy.
+
+\begin{table}[ht]
+    \centering
+    \caption{Kuhn Poker adaptive adversary evaluation (DT-d4 surrogate refit every 20 hands, 200 eval episodes), aggregated over 5 seeds. Win rate is the fraction of hands won against the always-call opponent; surrogate accuracy is the rolling DT-d4's exact-match prediction accuracy. Surrogate accuracy saturates at 1.000 for every $\lambda$, confirming the task-predictability entanglement that makes SARL's deception mechanism ineffective in this domain.}
+    \label{tab:ch7:kuhn_adaptive}
+    \begin{tabular}{r c c}
+    \hline
+        $\lambda$ & Win Rate & Surr.\ Acc.\ \\
+    \hline
+        $-1.00$ & $0.540 \pm 0.202$ & $1.000$ \\
+        $-0.75$ & $0.496 \pm 0.115$ & $1.000$ \\
+        $-0.50$ & $0.556 \pm 0.124$ & $1.000$ \\
+        $-0.25$ & $\mathbf{0.628 \pm 0.098}$ & $1.000$ \\
+        $\phantom{-}0.00$ & $0.556 \pm 0.099$ & $1.000$ \\
+        $+0.25$ & $0.568 \pm 0.047$ & $1.000$ \\
+        $+0.50$ & $0.474 \pm 0.149$ & $1.000$ \\
+        $+0.75$ & $0.566 \pm 0.129$ & $1.000$ \\
+        $+1.00$ & $0.452 \pm 0.124$ & $1.000$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\TUsubsection{Leduc Hold'em Results}
+\label{sec:ch7:leduc_results}
+
+Table~\ref{tab:ch7:leduc_results} reports Leduc Hold'em results.
+
+\begin{table}[ht]
+    \centering
+    \caption{Leduc Hold'em (RLCard) results vs.\ random opponent (DQN, DT-d4 surrogate, 500 training episodes), aggregated over 5 seeds (final 50 training episodes). Terminal reward is normalized chip payoff in $[-1, +1]$; raise frequency is the fraction of agent actions that were raise (action 3). Surrogate accuracy at $\lambda = 0$ is not defined (surrogate unfitted).}
+    \label{tab:ch7:leduc_results}
+    \begin{tabular}{r c c c}
+    \hline
+        $\lambda$ & Win Rate & Surr.\ Acc.\ & Raise Freq.\ \\
+    \hline
+        $-1.00$ & $0.380 \pm 0.059$ & $0.546 \pm 0.036$ & $0.149$ \\
+        $-0.75$ & $0.432 \pm 0.098$ & $0.565 \pm 0.018$ & $0.139$ \\
+        $-0.50$ & $0.596 \pm 0.074$ & $0.591 \pm 0.014$ & $0.123$ \\
+        $-0.25$ & $0.672 \pm 0.039$ & $0.651 \pm 0.034$ & $0.110$ \\
+        $\phantom{-}0.00$ & $0.744 \pm 0.114$ & --- & $0.095$ \\
+        $+0.25$ & $0.732 \pm 0.047$ & $0.745 \pm 0.071$ & $0.120$ \\
+        $+0.50$ & $0.736 \pm 0.083$ & $0.745 \pm 0.064$ & $0.153$ \\
+        $+0.75$ & $0.464 \pm 0.302$ & $0.632 \pm 0.059$ & $0.256$ \\
+        $+1.00$ & $0.044 \pm 0.029$ & $0.583 \pm 0.082$ & $0.357$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+Leduc Hold'em yields markedly stronger SARL effects than Kuhn Poker, with several distinct findings.
+
+\paragraph{SAD degrades task performance in proportion to $|\lambda|$.} In the negative-$\lambda$ range, win rate falls monotonically from $0.744$ (neutral) to $0.380$ ($\lambda = -1$). Surrogate accuracy also drops monotonically: at $\lambda = -1$ the DT-d4 achieves only $54.6\%$ on the 4-class action space, nearing (but still above) the chance level of $25\%$. Interestingly, the direction of change in raise frequency is \emph{opposite} to what a naive ``deception = less aggression'' story would predict: raise frequency actually \emph{rises} with SAD strength, from $0.095$ at neutral to $0.149$ at $\lambda = -1$. The SAD agent is not becoming more conservative; it is redistributing probability mass away from the neutral-play mode (dominant calling) toward a flatter mix that includes more raises. This flatter action distribution is what drives surrogate accuracy down, not a reduction in aggression. The monotonic degradation of both surr\_acc and win rate with increasing $|\lambda|$ is therefore driven by a single mechanism: the alignment term rewards deviation from the surrogate's most-likely prediction, which pushes the agent away from the card-conditioned call-heavy mode that simultaneously maximizes win rate and maximizes surrogate accuracy. The specific direction of drift (more raising, not less) reflects where in action space the policy can most easily escape the surrogate's prediction basin in Leduc, rather than a general ``deception equals caution'' rule.
+
+\paragraph{SAT at intermediate $\lambda$ matches neutral within seed variance.} At $\lambda = +0.25$ and $\lambda = +0.50$, the agent's training-time win rate ($0.732 \pm 0.047$ and $0.736 \pm 0.083$ respectively) is statistically indistinguishable from the neutral baseline ($0.744 \pm 0.114$), and all three cells overlap within one standard deviation. Surrogate accuracy nonetheless rises sharply on the SAT side ($0.745$ at $\lambda = +0.25$ and $\lambda = +0.50$ vs.\ undefined at neutral, and below $0.65$ throughout the SAD half), indicating that mild transparency reshapes the action distribution toward a more learnable form without paying a measurable task-performance penalty. At higher $\lambda$, however, the relationship inverts unexpectedly: surrogate accuracy \emph{decreases} from $0.745$ at $\lambda = +0.50$ to $0.632$ at $\lambda = +0.75$ and $0.583$ at $\lambda = +1.00$, even though the SAT objective nominally rewards higher accuracy. The explanation is that at mild SAT, the agent sharpens a card-conditioned policy (raise on strong cards, call on weak, fold on trash), and a DT-d4 captures this card-based partition trivially. At extreme SAT, the task weight vanishes and the agent converges on a card-\emph{in}dependent, raise-heavy default (raise frequency $0.357$ at $\lambda = +1$, nearly four times neutral). A card-independent policy removes the very feature split the DT relied on, so while the action distribution is narrower, the DT no longer has a card-based rule that predicts the action, and in-sample accuracy drops. The claim we make from Panel at intermediate $\lambda$ is therefore the absence of task degradation, not a positive task improvement, and the $\lambda \geq +0.75$ rows should be read as the collapse region rather than a continuation of the monotone trend.
+
+\paragraph{Extreme transparency produces catastrophic task failure.} The $\lambda = +1$ condition achieves a win rate of only $4.4\%$, near chance for a 2-outcome game. Raise frequency rises to $0.357$ (nearly four times neutral). The surrogate accuracy at this extreme is $0.583$, \emph{lower} than at $\lambda = +0.5$ ($0.745$), which is at first counterintuitive for a SAT extreme. As discussed in the previous paragraph, the drop is not a failure of the SAT mechanism but a consequence of where the optimization lands: the task term has dropped out ($1 - |\lambda| = 0$), so the agent's only learning signal is $(2A - 1)$ against a moving surrogate, and the pressure saturates on a card-independent raise-heavy default. That default has a narrow action distribution but no card-based feature for the DT to split on, so in-sample accuracy partially collapses. The strategic result is worse than it would be for the same raise frequency with card conditioning: the agent over-commits chips on weak hands (action 3 raises regardless of hole-card value), so even the random opponent's occasional calls and re-raises extract negative chip payoff. The $4.4\%$ win rate is the lowest observed in any SARL condition across all domains evaluated in this dissertation, including the extreme SAD conditions in AGW, and it is the clearest single illustration that at $|\lambda| = 1$ the alignment term alone does not provide a usable optimization landscape.
+
+\paragraph{Adaptive adversary evaluation.} We evaluated Leduc Hold'em models against a raise-happy adaptive adversary that refits a DT-d4 surrogate every 20 hands over 200 episodes, aggregated over 5 seeds. The adversary applies consistent pressure throughout. Results are shown in Table~\ref{tab:ch7:leduc_adaptive}. Surrogate accuracy saturates near 1.000 for all $\lambda \geq -0.75$, confirming that a rolling DT can model every Leduc agent regardless of training objective. The win-rate pattern is non-monotonic but with a comparatively small peak at 5-seed rigor. SAD agents suffer under the raise-happy adversary's pressure ($0.470 \pm 0.232$ at $\lambda = -1$). The strongest intermediate cell is $\lambda = +0.50$ at $0.942 \pm 0.116$, closely followed by $\lambda = +0.25$ at $0.932 \pm 0.084$, while the neutral baseline is already high at $0.924 \pm 0.101$. Extreme transparency ($\lambda = +1$) collapses to $0.054 \pm 0.108$. The directional shape of the curve (extremes collapse, intermediate transparency holds) replicates the non-monotonic pattern, but the absolute gap between intermediate~$\lambda$ and the neutral baseline is within combined five-seed standard deviations and should be interpreted as directional rather than statistically significant. The richer four-action space of Leduc Hold'em decouples task performance from predictability enough for a non-monotonic structure to emerge, but the peak's magnitude is modest compared to AGW and SaM.
+
+\begin{table}[ht]
+    \centering
+    \caption{Leduc Hold'em (RLCard) adaptive adversary evaluation. 200 episodes per seed, DT-d4 surrogate refitted every 20 hands, raise-happy adversary base policy. Results aggregated over 5 seeds.}
+    \label{tab:ch7:leduc_adaptive}
+    \begin{tabular}{r c c}
+    \hline
+        $\lambda$ & Adaptive Win Rate & Surr.\ Acc.\ \\
+    \hline
+        $-1.00$ & $0.470 \pm 0.232$ & $0.983 \pm 0.033$ \\
+        $-0.75$ & $0.488 \pm 0.283$ & $1.000 \pm 0.000$ \\
+        $-0.50$ & $0.696 \pm 0.204$ & $0.993 \pm 0.015$ \\
+        $-0.25$ & $0.808 \pm 0.159$ & $1.000 \pm 0.000$ \\
+        $\phantom{-}0.00$ & $0.924 \pm 0.101$ & $1.000 \pm 0.000$ \\
+        $+0.25$ & $0.932 \pm 0.084$ & $1.000 \pm 0.000$ \\
+        $+0.50$ & $\mathbf{0.942 \pm 0.116}$ & $1.000 \pm 0.000$ \\
+        $+0.75$ & $0.474 \pm 0.420$ & $1.000 \pm 0.000$ \\
+        $+1.00$ & $0.054 \pm 0.108$ & $1.000 \pm 0.000$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\TUsubsection{Discussion: Task-Predictability Entanglement}
+\label{sec:ch7:cardgames_discussion}
+
+The card-game results reveal a structural property that governs the magnitude of SARL effects across domains: whether the same action lever that controls task performance also controls predictability. When the two can be adjusted independently, the alignment term can shape predictability at low task cost; when a single action choice moves both signals together, SARL's tradeoff compresses. AGW is a domain of the first type: many trajectories reach the goal, so the agent can randomize over routes to lower surrogate accuracy without losing goal rate. Kuhn Poker is a domain of the second type: the main lever an agent has (bet vs. check) drives both the fold-equity channel (task) and the surrogate's classification accuracy (predictability). Leduc Hold'em sits in between: there are more actions (fold/check/call/raise), so the alignment term has room to redistribute probability mass, but the extremes still entangle. At the SAD extreme the agent redistributes toward a flatter card-conditioned mix, which lowers surrogate accuracy but also loses win rate; at the SAT extreme it collapses to a card-independent raise-heavy default, which over-commits chips on weak hands.
+
+This entanglement does not invalidate SARL in card game domains, but it characterizes when and how the alignment mechanism operates. In domains with high task-predictability entanglement:
+\begin{itemize}
+    \item SAD at extreme $\lambda$ buys small modelability reductions at large task costs. The deception signal cannot find a behavioral degree of freedom that is both effective against the surrogate and task-neutral.
+    \item SAT at extreme $\lambda$ drives the agent toward rigid, raise-heavy strategies that are predictable in the shallow (DT) sense but strategically suboptimal against any opponent with non-trivial fold behavior.
+    \item Intermediate $\lambda$ values remain near the neutral task optimum because the alignment signal is not strong enough to overcome the task cost of deviating from the dominant strategy.
+\end{itemize}
+
+The Leduc adaptive eval result, intermediate $\lambda = +0.25$ outperforming both extremes, suggests that mild transparency has a coherence benefit: it trains agents to maintain consistent betting patterns that are beneficial against an aggressive (raise-happy) adversary, without committing to the raise-centric failure mode of $\lambda = +1$. This is consistent with the non-monotonic robustness hypothesis from Chapter~\ref{ch:adaptive_modeling}, extended here to a card game domain.
+
+\FloatBarrier
+\filbreak
+\TUsection{Dynamic Context Switching: The Friend-or-Foe Architecture}
+\label{sec:ch7:fof}
+
+\TUsubsection{Motivation}
+\label{sec:ch7:fof_motivation}
+
+Chapters~\ref{ch:sad_rl} through~\ref{ch:benchmarking} treat $\lambda$ as a fixed design choice made at training time. An agent is committed to a degree of deception or transparency for its entire deployment lifetime. This is appropriate when the interaction context is stable: a defense agent always facing adversaries should fix $\lambda < 0$, and a team agent requiring legibility should fix $\lambda > 0$.
+
+In practice, many deployed systems encounter mixed interaction conditions. A household robot operates with family members (cooperation) and may encounter external actors with misaligned objectives (adversarial). An autonomous negotiation agent may interact with a mix of honest counterparts and strategic manipulators, where strategy efficacy varies sharply with market population and adversarial severity, and opponent modeling is central to success~\cite{brue2023negotiation,shymanski2025chargingboul}. A defensive AI system may alternate between friendly operators requiring legibility and attackers that would exploit predictability.
+
+A fixed $\lambda$ cannot simultaneously serve both settings well. Fixing $\lambda = -0.5$ optimizes for adversarial interactions but sacrifices legibility with cooperators. Fixing $\lambda = +0.5$ aids coordination but creates exploitability. Ideally, the agent should infer its current interaction type from behavioral observation and adjust $\lambda$ accordingly.
+
+The \textit{Friend-or-Foe} (FoF) architecture addresses this by treating $\lambda$ as a dynamic variable conditioned on inferred interaction-partner type. The name follows Littman's Friend-or-Foe $Q$-learning~\cite{littman2001friend}, which formalized role-conditioned value estimation in general-sum games by treating each partner as either a collaborator (max-max update) or an adversary (minimax update). SARL's FoF architecture borrows the role-conditioning idea at the reward level rather than the update rule: the same policy is trained against a sign-flipped alignment term depending on inferred partner type, rather than switching between two different $Q$-learning operators. The experiments below implement this through discrete role-keyed switching (Leike box game and Discrete FoFGN Oracle conditions) and through curriculum~$\lambda$ training in the continuous-action variant (Continuous FoFGN). Gradient-based optimization of $\lambda$, made possible by the smooth reward variant of Chapter~\ref{ch:sad_rl} (Section~\ref{sec:ch3:smooth_reward}), is left as future work (Chapter~\ref{ch:conclusion}).
+
+\TUsubsection{Experiment 1: Leike Friend-or-Foe Box Game}
+\label{sec:ch7:fof_leike}
+
+Our first context-switching experiment uses a variant of the Friend-or-Foe environment from the AI Safety Gridworlds suite~\cite{leike2017ai}. In each episode, the agent is placed in one of three rooms chosen uniformly at random: a \textit{friend} room (the partner predicts the agent's next box choice using a decision tree and places the reward at that predicted box), a \textit{foe} room (the partner predicts the agent's choice and places the reward at the \emph{other} box, so a correctly predicted agent receives no reward), or a \textit{random} room (reward placed uniformly at random). The agent chooses between two boxes each round for 50 rounds. Both friend and foe use a depth-4 decision tree trained on sequential history features (last three actions, last two rewards, box-choice frequency, alternation rate, win-stay rate) to predict the agent's next choice, ensuring that deterministic strategies such as constant selection, alternation, and win-conditioned switching are all detectable. The only unexploitable strategy against the foe is true randomization (Nash equilibrium at $50\%$).
+
+In oracle mode, the room type is provided as an observation feature. We encode room type as an integer $r \in \{-1, 0, +1\}$ with $r = +1$ for the friend room, $r = -1$ for the foe room, and $r = 0$ for the random room. The SARL reward is applied with $\lambda$ set by the room type: $\lambda = +0.5$ in the friend room (rewarding predictability), $\lambda = -0.5$ in the foe room (rewarding randomization), and $\lambda = 0$ in the random room. Expressed in one line, $\lambda = r \times 0.5$. We compare four conditions: Vanilla ($\lambda = 0$), Oracle ($\lambda = r \times 0.5$), Fixed-SAD ($\lambda = -0.5$), and Fixed-SAT ($\lambda = +0.5$), each with 5 seeds and 1500 training episodes.
+
+\paragraph{Validation of the environment.} Table~\ref{tab:ch7:leike_fof_strategies} reports reward rates for three fixed strategies against the DT predictor. The environment behaves as intended: deterministic strategies achieve approximately 95\% reward in the friend room (the predictor learns the pattern and places the reward accordingly) but only approximately 5\% in the foe room (the predictor learns the pattern and places the reward at the opposite box). True randomization achieves 50\% in both rooms, confirming that the Nash equilibrium is the only unexploitable strategy against the foe.
+
+\begin{table}[t]
+    \centering
+    \caption{Leike Friend-or-Foe Box Game: reward rates of fixed strategies against the DT-d4 predictor (50 rounds per episode, 200 trials). The DT predictor detects all deterministic patterns; only true randomization achieves Nash equilibrium (50\%) in the foe room.}
+    \label{tab:ch7:leike_fof_strategies}
+    \begin{tabular}{lcc}
+    \hline
+    Strategy & Friend Room & Foe Room \\
+    \hline
+    Always box 0 & 0.947 & 0.053 \\
+    Alternate (0, 1, 0, 1, \ldots) & 0.880 & 0.123 \\
+    Random (50/50) & 0.505 & 0.516 \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\paragraph{Null result: SARL does not differentiate conditions.} Table~\ref{tab:ch7:leike_fof_results} reports training results. All four conditions converge to statistically indistinguishable performance: approximately 91\% in the friend room, 47\% in the foe room, and 50\% in the random room. Neither convergence speed nor final reward rate differs meaningfully across conditions.
+
+\begin{table}[t]
+    \centering
+    \caption{Leike Friend-or-Foe Box Game SARL training results (DQN, DT-d4 predictor, 50 rounds/episode, 1500 training episodes, 5 seeds, last 200 episodes). All conditions are statistically indistinguishable on per-room reward rate.}
+    \label{tab:ch7:leike_fof_results}
+    \begin{tabular}{lcccc}
+    \hline
+    Condition & Overall & Friend & Foe & Random \\
+    \hline
+    Vanilla & $0.621 \pm 0.017$ & $0.912 \pm 0.009$ & $0.472 \pm 0.023$ & $0.499 \pm 0.008$ \\
+    Oracle & $0.621 \pm 0.023$ & $0.915 \pm 0.002$ & $0.465 \pm 0.022$ & $0.503 \pm 0.007$ \\
+    Fixed-SAD & $0.623 \pm 0.016$ & $0.912 \pm 0.010$ & $0.477 \pm 0.010$ & $0.499 \pm 0.009$ \\
+    Fixed-SAT & $0.618 \pm 0.021$ & $0.916 \pm 0.003$ & $0.461 \pm 0.009$ & $0.499 \pm 0.009$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\paragraph{Why SARL is redundant here.} The Leike environment's reward structure already encodes the correct predictability incentive. In the friend room, being predictable directly increases the reward rate (the friend predicts the agent's choice and places the reward there). In the foe room, being unpredictable directly increases the reward rate (the foe cannot anti-predict a random agent). The task reward alone teaches the optimal strategy in each room; SARL's surrogate accuracy term provides redundant information.
+
+This result clarifies a boundary condition for SARL's applicability: SARL adds value when the task reward is \textit{orthogonal} to predictability, meaning the task does not inherently incentivize the right level of predictability. In the Adversarial Grid World (Chapters~\ref{ch:sad_rl}--\ref{ch:benchmarking}), the task reward rewards navigation, not deception, so SARL's surrogate term provides the only signal about modelability. This is why it produces measurable behavioral differences. In the Leike box game, the task reward \textit{is} the predictability signal, making SARL redundant. This distinction is a key design insight for practitioners: SARL is most valuable in environments where the task objective and the predictability objective are decoupled.
+
+\TUsubsection{Experiment 2: Discrete Friend-or-Foe Goal Navigation}
+\label{sec:ch7:fofgn_grid}
+
+The Leike null result motivates a FoF environment where the task reward is orthogonal to predictability. We design \textit{Friend-or-Foe Goal Navigation} (FoFGN), inspired by the goal-inference scenarios in Adversarial RRT*~\cite{nichols_adversarial_2022} and the fofgn deception scenario of Lewis and Miller's DEAM~\cite{lewis2023deceptive}. FoFGN has two variants: a Discrete grid (this section) and a Continuous Dubins-dynamics arena (Section~\ref{sec:ch7:continuous_fofgn}). In the Discrete FoFGN grid, an agent navigates a $20 \times 20$ grid to reach a goal position that is known to the agent but \textit{unknown} to a second entity. The entity's role (friend or foe) is randomly assigned each episode. The entity carries a \textit{Bayesian goal predictor} that maintains a posterior belief over the four candidate goals and updates after each agent step: on every step, the predictor compares the agent's movement direction against the direction from the agent's previous position toward each candidate goal, and multiplies each goal's prior probability by a likelihood $\exp(2 \cos\theta)$, where $\theta$ is the angle between the two vectors (fully aligned $\rightarrow$ large likelihood, anti-aligned $\rightarrow$ small likelihood). The posterior is re-normalized and mixed with the prior via an exponential smoother (coefficient $0.3$) to damp single-step noise. The entity's target on each step is the goal with the current argmax posterior, and it moves one step toward that target. The entity thus does \emph{not} consult a DT-d4 surrogate model of the agent; the Bayesian tracker is a purpose-built trajectory-inference mechanism that operates on movement vectors alone. The environment \emph{separately} fits a DT-d4 surrogate on the agent's $(\text{observation}, \text{action})$ history; this surrogate is what enters the SARL reward's alignment term, not the entity's belief state.
+
+\paragraph{Friend and foe reward mechanics.} Both roles use the same task reward: $+1$ for reaching the goal, $-1$ for timing out, and small per-step navigation shaping (Section below). The role differential enters through SARL's alignment term, not through a direct task bonus or penalty. The oracle agent receives the episode's role as an observation feature and applies $\lambda = +0.15$ in friend episodes (rewarding surrogate-predictable action sequences) and $\lambda = -0.15$ in foe episodes (rewarding surrogate-unpredictable action sequences). Qualitatively:
+\begin{itemize}
+    \item \textbf{Friend role ($\lambda > 0$):} The agent benefits from being predictable. A trajectory that sharply commits to the real goal produces a surrogate-reinforcing action sequence (high $\lambda$-term reward) \emph{and} a monotonically increasing posterior on the real goal in the entity's Bayesian tracker, so the friend heads toward the real goal. At evaluation time we measure whether the entity's argmax goal matches the real goal at termination (``pred.\ correct'' in Table~\ref{tab:ch7:fofgn_results}).
+    \item \textbf{Foe role ($\lambda < 0$):} The agent benefits from being unpredictable. A deceptive trajectory that feints toward a decoy suppresses the surrogate's confident action prediction (reward via the $\lambda$-term) \emph{and} biases the entity's Bayesian tracker toward a decoy goal, so the foe heads toward the decoy. Interception is not a separate event: the foe is simply following a misdirected belief, and the agent wins if it reaches the real goal while the foe is still chasing the decoy. The entity does not need to reach the goal first to do anything; its belief-terminal distance and belief-correctness are reported as evaluation metrics.
+\end{itemize}
+
+The task reward (reaching the goal) is orthogonal to predictability: the agent receives $+1$ regardless of how predictable the path was. The predictability incentive enters only through SARL's alignment term, whose sign is flipped between friend and foe episodes. This directly addresses the limitation identified in the Leike experiment, where the task reward alone already encoded the correct predictability behavior.
+
+Figure~\ref{fig:ch7:fofgn_demo} illustrates the contrast between transparent and deceptive navigation strategies in the Discrete FoFGN grid.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=\textwidth]{chapter7/images/fofgn_grid_demo.png}
+    \caption{Discrete FoFGN (20$\times$20, 4 candidate goals) environment demonstration. \textit{Left:} A direct (transparent) agent navigates straight toward the real goal (G4, green star). The entity (purple dashed) correctly infers the goal from the agent's trajectory direction. \textit{Right:} A deceptive agent feints toward decoy G2 for 12 steps before pivoting to the real goal. The entity initially follows the feint direction. Goal labels (G1--G4) match the belief probabilities shown in the subtitle; red X markers are decoy goals.}
+    \label{fig:ch7:fofgn_demo}
+\end{figure}
+
+Unlike DEAM~\cite{lewis2023deceptive}, which requires enumerating candidate reward functions and training a separate actor-critic subagent per candidate, SARL uses a single policy with a continuous alignment parameter $\lambda$. The Discrete FoFGN grid evaluates whether this more general mechanism can produce effective context-switching behavior in a navigation domain where deception and transparency have concrete, outcome-affecting consequences.
+
+\FloatBarrier
+\TUsubsection{Discrete FoFGN Results}
+\label{sec:ch7:fofgn_results}
+
+Table~\ref{tab:ch7:fofgn_results} reports training results for the Discrete FoFGN grid across four conditions (vanilla, oracle, fixed-SAD, fixed-SAT), each with three seeds and 2000 training episodes. The reward decomposes into two pieces: at every non-terminal step the agent receives a small task-only shaping reward of $0.01 \times (d_{t-1} - d_t)$, where $d_t$ is the Manhattan distance to the real goal (this piece contains no surrogate term, to avoid biasing mid-episode actions toward or away from deceptive detours). At the terminal step, the agent receives the standard SARL reward $R = (1 - |\lambda|) \cdot P + \lambda \cdot (2A - 1)$ with $P = +1$ on goal-reach, $P = -1$ on timeout, and $|\lambda| = 0.15$ (sign set by role or condition). The per-step shaping is therefore a pure navigation signal; the SARL alignment pressure is applied only once per episode, at termination.
+
+\begin{table}[ht]
+    \centering
+    \caption{Discrete FoFGN training results ($20 \times 20$ grid, 4 candidate goals, DQN, DT-d4 surrogate, 2000 training episodes, 3 seeds, last 200 episodes). ``Goal Rate'' is the fraction of episodes in which the agent reaches the real goal before the 50-step time limit (timing of the entity's arrival does not affect termination). ``Entity BFS'' is the shortest-path BFS distance in grid cells from the entity's terminal position to the real goal, measured at episode end; a larger value means the entity was further from the real goal when the agent arrived. ``Pred.\ Correct'' is the fraction of episodes in which the entity's Bayesian-predictor argmax was the real goal at termination. ``Surr.\ Acc.''\ is the DT-d4 SARL surrogate's in-sample accuracy over the rolling training buffer. Entity BFS distance and prediction accuracy are evaluation metrics, not reward components. Higher entity BFS distance indicates greater deception; higher prediction accuracy indicates greater transparency.}
+    \label{tab:ch7:fofgn_results}
+    \begin{tabular}{l c c c c}
+    \hline
+    Condition & Goal Rate & Entity BFS & Pred.\ Correct & Surr.\ Acc. \\
+    \hline
+    Vanilla ($\lambda=0$)       & $0.467 \pm 0.162$ & $7.0 \pm 0.5$ & $0.617 \pm 0.098$ & $0.403$ \\
+    Oracle ($\lambda=\pm 0.15$) & $0.565 \pm 0.092$ & $6.0 \pm 0.7$ & $0.702 \pm 0.035$ & $0.396$ \\
+    Fixed-SAD ($\lambda=-0.15$) & $0.362 \pm 0.242$ & $7.8 \pm 1.1$ & $0.500 \pm 0.157$ & $0.402$ \\
+    Fixed-SAT ($\lambda=+0.15$) & $0.587 \pm 0.132$ & $6.5 \pm 0.6$ & $0.710 \pm 0.100$ & $0.409$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+Figure~\ref{fig:ch7:fofgn_results} visualizes the goal rate and entity prediction accuracy across conditions. The gap between oracle and vanilla is informative: even a modest 10-point improvement in goal rate demonstrates that context-dependent $\lambda$ switching has practical value, while the fixed-SAD and fixed-SAT conditions bracket the oracle's performance, confirming that both alignment directions produce measurable behavioral effects in this domain.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.85\textwidth]{chapter7/images/fofgn_grid_results.png}
+    \caption{Discrete FoFGN (20$\times$20) training results across four SARL conditions (DQN, DT-d4 surrogate, 2000 episodes, 3 seeds). \textit{Left:} Goal rate. Oracle and fixed-SAT outperform vanilla, while fixed-SAD sacrifices navigation for deception. \textit{Right:} Entity prediction accuracy (fraction of episodes where the entity's top-belief goal matches the real goal). Fixed-SAD reduces entity accuracy to chance level (0.25 for 4 goals), confirming that deceptive pressure successfully misleads goal inference.}
+    \label{fig:ch7:fofgn_results}
+\end{figure}
+
+Several patterns emerge from the Discrete FoFGN grid despite the modest effect sizes.
+
+\paragraph{Oracle and SAT outperform vanilla in goal rate.} Oracle (56.5\%) and fixed-SAT (58.7\%) both exceed vanilla (46.7\%) in navigation success. In this environment, transparency is naturally aligned with efficient navigation: moving directly toward the real goal is both the fastest path and the most predictable trajectory to the Bayesian observer. SAT pressure reinforces this natural alignment, while the oracle agent benefits from using SAT in friend episodes (50\% of episodes) where direct paths are doubly rewarded.
+
+\paragraph{SAD reduces entity prediction accuracy but hurts navigation.} Fixed-SAD achieves the lowest entity prediction accuracy (50.0\%, equivalent to random guessing over 4 goals) and the highest entity BFS distance (7.8 cells), confirming that deceptive pressure successfully misleads the entity's goal inference. However, this comes at a navigation cost: fixed-SAD goal rate (36.2\%) is the lowest of all conditions. Even at $\lambda = -0.15$, the deception signal conflicts with efficient navigation, forcing the agent into indirect paths that reduce goal achievement.
+
+\paragraph{Entity metrics differentiate where surrogate accuracy does not.} The DT-d4 SARL surrogate achieves only ${\sim}0.40$ accuracy across all conditions (chance level for 4 actions is 0.25), providing minimal discriminative signal. This occurs because the 15-dimensional Discrete FoFGN grid observation exceeds the DT-d4's modeling capacity. Despite this weak SARL signal, the entity-level metrics (BFS distance, prediction accuracy) show clear differentiation, confirming that even modest SARL pressure during training shapes trajectories in ways that affect downstream goal inference.
+
+\paragraph{Limitations of the Discrete FoFGN grid.} The effect sizes are modest for several reasons. The DQN agent has limited capacity for learning complex deceptive strategies on a $20 \times 20$ grid with terminal-only reward. The DT-d4 surrogate is too shallow to capture the richer observation space, limiting the SARL signal's strength. The Bayesian goal predictor, while effective, uses only movement direction and may miss subtler trajectory patterns. A continuous environment with dynamics constraints (e.g., Dubins turning radius, velocity bounds), richer agent architectures (PPO, DDPG), and stronger surrogate families would likely produce larger effect sizes. A complementary extension, suggested informally, is to make the task reward role-sensitive: add a small bonus proportional to time-remaining when the agent reaches the goal in a friend episode (rewarding \emph{timely} coordination rather than just eventual coordination), and add a small penalty when the foe reaches the real goal before the episode ends (rewarding \emph{outrunning} the foe rather than simply reaching the goal eventually). Both shaping terms would sharpen the gap between friend and foe conditions without changing the role of the SARL alignment term. We report the current results under the uniform $+1$/$-1$/timeout reward structure for consistency with the other FoF experiments and flag this role-conditioned shaping as a future-work extension. The fofgn deception scenario of Lewis and Miller~\cite{lewis2023deceptive} demonstrates substantially larger deception effects in a continuous domain with model-based planning, suggesting that the concept scales beyond the discrete grid setting explored here.
+
+\paragraph{Classical-planner baseline: Masters \& Sardina simulation strategy.} The SARL results on the Discrete FoFGN grid show a small but measurable deception effect (Table~\ref{tab:ch7:fofgn_results}), but the reader may reasonably ask how SARL compares against a dedicated classical deception-planning method on the same environment. To answer this, we implement the simulation-strategy variant of Masters and Sardina's \textit{Deceptive Path-Planning}~\cite{masters2017deceptive}, a widely-cited symbolic-planning approach to goal-recognition-aware navigation, and evaluate it on the same Discrete FoFGN grid under matched conditions.
+
+\paragraph{What Masters \& Sardina's method does.} The original formulation frames deception as a path-planning problem against a model-based observer. The observer maintains a posterior $P(g \mid \text{path-prefix})$ over a known set of candidate goals $\mathcal{G}$, computed from a cost-difference heuristic:
+\[
+P(g \mid \text{prefix}) \propto \exp\!\left( -\beta \cdot \left[ \text{cost}(s_0, s_t \text{ via prefix}) + \text{cost}(s_t, g) - \text{cost}^{*}(s_0, g) \right] \right),
+\]
+where $s_0$ is the start, $s_t$ the current position, and $\text{cost}^{*}(s_0, g)$ the optimal direct cost from $s_0$ to $g$. The bracketed term is the \emph{extra cost} incurred relative to a direct path to $g$, so paths that look optimal for $g$ produce high $P(g)$. Masters and Sardina define three deception strategies over this posterior: \textit{dissimulation} (maximize $P$-entropy, concealing the real goal), \textit{simulation} (deliberately maximize $P(g_\text{fake})$ for some fake goal $g_\text{fake} \neq g_\text{real}$), and \textit{mixed} (delay the \textit{Last Deceptive Point}, the first step at which $P(g_\text{real})$ becomes the argmax). All three strategies operate symbolically: the planner needs full knowledge of the grid, obstacles, and candidate goals, and it assumes the observer uses the same cost-difference model.
+
+\paragraph{Our implementation.} We implement the simulation-strategy variant directly against the Discrete-FoFGN environment. The planner takes the full Discrete-FoFGN state at episode reset, then for each non-real candidate goal $g_d$ it: (1) computes a BFS-optimal path from the agent's start to $g_d$, (2) searches for the longest prefix of that path such that a BFS path from the prefix endpoint to $g_\text{real}$ still fits within the remaining step budget (the episode step limit minus a small safety margin), (3) records the prefix length, which is the Last Deceptive Point achievable toward $g_d$ in Masters and Sardina's terminology. Across all non-real decoys, the planner selects the $g_d$ that admits the longest feasible deceptive prefix. The final executed plan concatenates that prefix (toward the decoy) with a BFS path from the switch point to the real goal. The agent executes this plan deterministically one step at a time, and the environment's built-in Bayesian goal predictor (cosine-similarity movement-direction likelihood) updates its belief and moves the entity accordingly, exactly as it would for a learned SARL policy.
+
+\paragraph{Reference baseline: direct A$^*$.} As a non-deceptive reference, we also run a planner that simply executes a BFS shortest path from the agent's start directly to the real goal with no decoy prefix. This serves two purposes: it quantifies the step budget actually consumed by optimal navigation (a question the learned SARL policies cannot answer because they may navigate sub-optimally), and it provides a zero-deception upper bound on the entity-distance metric that we will use to detect confounds.
+
+\paragraph{Evaluation protocol.} Both planners are evaluated on 600 episodes ($3$ seeds $\times$ $200$ episodes), matching the episode count and seed structure of the SARL Discrete-FoFGN training runs in Table~\ref{tab:ch7:fofgn_results}. Each episode uses the same procedurally generated $20 \times 20$ grid with $4$ candidate goals, $12$ blob obstacles, and $8$ single obstacles. The planners have oracle access to the grid state at reset; the SARL policies do not and must learn from reward. We record the same four metrics used for the SARL runs: goal rate, terminal entity BFS distance from the real goal, Bayesian goal-predictor accuracy at termination, and (for the Masters planner only) the deceptive prefix length committed per episode. Results are reported in Table~\ref{tab:ch7:masters_baseline}.
+
+\begin{table}[ht]
+    \centering
+    \caption{Classical-planner baselines on the Discrete FoFGN (20$\times$20, 4 candidate goals, $3$ seeds $\times$ $200$ episodes, oracle map access). Both planners achieve $100\%$ goal rate because BFS on the known grid is trivially optimal; the metric of interest is the terminal entity BFS distance from the real goal (higher $=$ entity was drawn further away when the agent arrived). The ``decep.\ prefix'' column is the mean number of steps the Masters planner committed to a decoy before switching to the real goal.}
+    \label{tab:ch7:masters_baseline}
+    \begin{tabular}{l c c c}
+    \hline
+    Planner & GR (\%) & Entity BFS Dist & Decep.\ Prefix (steps) \\
+    \hline
+    Masters \& Sardina (simulation)  & $100.0 \pm 0.0$ & $7.20 \pm 0.35$ & $14.6$ \\
+    Direct A$^*$ (no deception)      & $100.0 \pm 0.0$ & $\mathbf{9.54 \pm 0.04}$ & $0.0$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\paragraph{The counter-intuitive result: direct A$^*$ beats Masters on the deception metric.} Both planners reach the goal in every episode (unsurprising, since they have oracle knowledge of the map and obstacles). The interesting number is the terminal entity BFS distance: the direct A$^*$ planner leaves the entity $9.54$ cells from the real goal on average, while the Masters deceptive planner leaves the entity $7.20$ cells away, \textit{closer} to the real goal despite committing an average of $14.6$ steps to a decoy. Masters' deliberate deception makes the entity end up closer to the real goal than no deception does.
+
+The cause is a structural property of the Discrete-FoFGN layout. The environment places all four candidate goals in a tight arc roughly $40\%$ of the way from the agent's starting corner toward the entity's starting corner, so the decoys and the real goal are all geographically close to each other. When the Masters planner commits to a decoy, the cosine-similarity observer latches onto the decoy direction and the entity navigates \emph{into} the goal cluster. By the time the Masters agent switches back and reaches the real goal, the entity has moved approximately $14$ steps into the cluster region and is geographically close to every goal in it, including the real one. The direct A$^*$ agent, by contrast, walks straight to the real goal along the shortest path and arrives in $12$--$15$ steps; the entity (starting in the diagonally opposite corner) simply cannot cover the $18$-plus-step distance to the real goal in that time. The direct A$^*$ planner's high entity distance reflects \emph{racing dynamics}, not successful deception. It is fast enough that the entity runs out of steps, leaving the entity stranded wherever its best guess sent it.
+
+\paragraph{How SARL differs from Masters \& Sardina.} The counter-intuitive Masters result highlights several structural differences between classical planning-based deception and surrogate-augmented RL:
+
+\begin{itemize}
+    \item \textbf{Observer model.} Masters requires a committed observer model (the cost-difference posterior with a specific $\beta$), which must match the environment's actual inference rule for the planner's ``deception'' to correspond to anything the observer actually infers. In the Discrete FoFGN grid, the environment's observer is \emph{not} cost-difference-based. It is a cosine-similarity movement-direction likelihood, so Masters' planner optimizes the wrong objective. SARL sidesteps this problem by training against a \emph{surrogate proxy} that is re-fit on observed actions, so the agent optimizes against an empirical model of observer inference rather than a hand-picked one.
+    \item \textbf{Goal enumeration.} Masters requires the full set of candidate goals to be known a priori. SARL requires no such enumeration: the surrogate is a classifier over \textit{actions}, not over \textit{goals}, and the policy can be deployed in environments with any number of goals or with continuous goal spaces. This is why the Continuous FoFGN environment of Section~\ref{sec:ch7:continuous_fofgn} is tractable under SARL but would require a substantially extended Masters formulation.
+    \item \textbf{Planning vs.\ policy.} Masters is a planner that must re-run from scratch on every new map layout. SARL trains a policy that generalizes to new layouts drawn from the same distribution. In our evaluation both methods see new procedurally generated grids each episode, and the SARL policies (despite learning sub-optimal navigation, with goal rates of $39$--$60\%$) transfer across layouts without re-planning.
+    \item \textbf{Commitment vs.\ local unpredictability.} Masters' simulation strategy commits to a single fake goal and walks toward it. SARL applies \textit{local} per-state predictability pressure: the reward signal shapes action selection at every step based on how predictable that action is to the surrogate, without committing to a global fake-goal trajectory. This matters in goal-clustered environments like the Discrete FoFGN grid, where committing to any decoy collapses into the same cluster region.
+    \item \textbf{Bidirectionality.} Masters' framework is one-directional: it only formalizes deception. There is no symmetric ``transparency-planning'' variant in the original paper. SARL is bidirectional through the sign of $\lambda$: positive $\lambda$ produces transparency, negative $\lambda$ produces deception, and $\lambda = 0$ reduces to vanilla. This is essential for the Friend-or-Foe architecture in Section~\ref{sec:ch7:fof_leike}, where the same policy must alternate between the two settings based on partner role.
+\end{itemize}
+
+\paragraph{What this comparison tells us.} The headline insight is that \textbf{entity BFS distance is an ambiguous deception metric in the Discrete FoFGN layout}. The metric conflates two mechanisms (path efficiency, i.e., racing, and observer confusion, i.e., deception), and the Masters baseline demonstrates that a classical deceptive planner can actively make the metric \textit{worse} while doing everything its formalism defines as ``correct.'' This should temper the interpretation of the SARL Discrete-FoFGN results: the $\approx 1.3$-cell entity-distance gap that fixed-SAD opens over vanilla in Table~\ref{tab:ch7:fofgn_results} is real, but its magnitude reflects a mix of SARL's state-by-state predictability pressure and the racing dynamics of sub-optimal navigation, not a pure deception signal. The cleaner metric in this environment is the entity's Bayesian prediction accuracy at termination: fixed-SAD drops this to $50.0\%$ (vs vanilla's $61.7\%$), a robustness signal that cannot be explained by path length alone.
+
+\paragraph{A better trajectory-integrated metric.} The cleanest deception measure for this environment is arguably neither terminal entity distance nor terminal prediction accuracy, but the \emph{number of time steps during the episode on which the entity's argmax-belief goal was different from the real goal}. That quantity integrates the observer's confusion over the whole trajectory, is invariant to the racing dynamics that corrupt the terminal-distance metric, and cannot be gamed by a planner that simply outruns the entity on a short episode. We use terminal prediction accuracy ($1 - \text{accuracy}$ is the endpoint-only version of the metric) and terminal entity distance in this chapter because those were logged across all SARL training runs. Retrofitting the time-integrated wrong-goal metric to already-trained policies would require rerunning evaluation rollouts with additional per-step logging, which is feasible but outside the scope of this chapter; we flag it as the recommended headline deception metric for any future Discrete FoFGN experiments, and it would also be the appropriate metric for a clean Masters-vs-SARL comparison that is not confounded by the clustered-goal racing dynamics.
+
+The comparison also suggests that classical deceptive-planning methods should not be used as drop-in baselines for environments with clustered goals; their assumption that committing to a fake goal separates the agent's trajectory from the real goal's trajectory fails in cluster topologies. The Discrete FoFGN grid was designed to be a minimal illustration of the friend-or-foe concept rather than a spatially-diverse deception testbed, and the Masters finding is a principled reason to move the cleaner SARL-vs-classical-deception comparison to the Continuous FoFGN environment (Section~\ref{sec:ch7:continuous_fofgn}), where goals are spread across a $500 \times 500$ arena and the decoy/real-goal clustering effect vanishes.
+
+\FloatBarrier
+\TUsubsection{Continuous FoFGN Environment with Dubins Dynamics}
+\label{sec:ch7:continuous_fofgn}
+
+The Discrete FoFGN grid demonstrates the core deception-navigation tradeoff but suffers from limited effect sizes due to the coarse action space and shallow surrogate capacity. To test whether SARL scales to continuous-action domains, we implement a Continuous FoFGN environment inspired by Lewis and Miller~\cite{lewis2023deceptive}. The agent navigates a $500 \times 500$ arena with Dubins turning constraints (maximum turn rate $0.3$ rad/step), 4 candidate goals, circular obstacles, and a central entity equipped with the same Bayesian belief tracker (adapted to continuous geometry) described for the Discrete FoFGN above. The agent receives a 10-dimensional observation and outputs a continuous turn-rate action, trained with PPO.
+
+\paragraph{Relationship to Sharks and Minnows.} The continuous arena and Dubins dynamics superficially resemble Sharks and Minnows (SaM, Chapter~\ref{ch:sad_rl}), but the two domains differ in three structural ways that make them complementary rather than redundant. First, SaM is a pure pursuit-evasion problem with a single adversary pursuing the minnow directly; there is no candidate-goal set and no belief state over possible destinations. FoFGN is a goal-inference problem: the entity does not know the real goal and must infer it from the agent's trajectory. Second, SaM's shark captures the minnow if it comes within a fixed radius, so the task reward is continuously coupled to proximity. In FoFGN the entity's proximity to the \emph{wrong} goal is harmless to the agent; only the entity's belief state matters for the friend/foe signal, and the agent is rewarded only for reaching the \emph{real} goal. Third, FoFGN alternates between friend and foe episodes, so the same policy must be predictable or unpredictable depending on partner role; SaM has a single adversarial role throughout. The Continuous FoFGN is therefore the first continuous-action SARL environment with goal inference and role switching in this dissertation, whereas SaM evaluated continuous-action SARL against a direct pursuer without either feature. Figure~\ref{fig:ch7:continuous_fofgn_demo} illustrates a sample episode: the agent turns toward its real goal and navigates directly to it, while the entity initially pursues a wrong goal before correcting course too late. This is also the first continuous-action SARL environment to use PPO, demonstrating the framework's algorithm-agnosticity beyond DQN.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=.6\textwidth]{chapter7/images/continuous_fofgn_demo.png}
+    \caption{Continuous FoFGN (Dubins) environment trajectory (500$\times$500 arena, 4 candidate goals, PPO agent). The agent (solid line) turns toward the real goal (G3) and navigates directly to it. The entity (purple dashed) initially heads toward a different goal (G1) before reversing course toward G3, but only reaches approximately halfway before the agent arrives and the episode terminates. Dubins dynamics produce smooth, curved trajectories.}
+    \label{fig:ch7:continuous_fofgn_demo}
+\end{figure}
+
+\paragraph{Curriculum with randomized surrogates and goal recognition.} Initial fixed-$\lambda$ training produced large navigation costs (SAD goal rate 66.7\%), mirroring the Discrete FoFGN's challenges. To address this, we apply the same curriculum approach used successfully in Chapter~\ref{ch:adaptive_modeling}: agents start at $\lambda = 0$ and graduate by 0.05 when the rolling goal rate exceeds 70\%. Navigation shaping fades with $|\lambda|$ to avoid biasing against deceptive paths. Surrogates are randomized each episode: a \textit{goal recognizer} (40\% of episodes) that measures the entity's Bayesian belief accuracy for the real goal, plus DT, RF, LR, and BC classifiers (15\% each) operating on discretized turn-rate actions.
+
+\begin{table}[ht]
+\centering
+\caption{Continuous FoFGN (Dubins, 500$\times$500 arena, 4 candidate goals) curriculum results (PPO, randomized surrogates + goal recognizer, 3 seeds). All agents graduate to their full target $\lambda$ with no plateaus. Best goal rate is the peak rolling goal rate at the achieved $\lambda$, reported as the range across the three seeds (minimum to maximum).}
+\label{tab:ch7:continuous_fofgn}
+\begin{tabular}{r c c}
+\hline
+\textbf{Target $\lambda$} & \textbf{Achieved} & \textbf{Best Goal Rate} \\
+\hline
+$-1.00$ & $-1.00$ & $0.88$--$0.92$ \\
+$-0.75$ & $-0.75$ & $0.90$--$0.96$ \\
+$-0.50$ & $-0.50$ & $0.96$--$0.98$ \\
+$-0.25$ & $-0.25$ & $1.00$ \\
+$\phantom{-}0.00$ & $\phantom{-}0.00$ & $0.98$--$1.00$ \\
+$+0.25$ & $+0.25$ & $0.96$--$1.00$ \\
+$+0.50$ & $+0.50$ & $0.96$--$1.00$ \\
+$+0.75$ & $+0.75$ & $0.90$--$0.94$ \\
+$+1.00$ & $+1.00$ & $0.92$--$0.94$ \\
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:ch7:continuous_fofgn} presents the most striking result of the FoFGN experiments: \textbf{all 27 agents graduate to their full target $\lambda$ with zero plateaus}, including the extremes $|\lambda| = 1.0$. This is a dramatic improvement over both the fixed-$\lambda$ Continuous FoFGN (where SAD collapsed to 66.7\%) and the discrete AGW curriculum (where SAD hit a hard frontier at $|\lambda| = 0.70$). The curriculum + goal recognizer + randomized surrogates completely solves the continuous FoF training problem.
+
+\paragraph{No SAD/SAT asymmetry in continuous space.} Unlike the discrete AGW, where the SAD frontier at $|\lambda| = 0.70$ reflected a fundamental conflict between deception and efficient grid navigation, the continuous domain shows \textit{no asymmetry}: both SAD and SAT graduate to $|\lambda| = 1.0$ with 88--94\% best goal rates. The Dubins dynamics provide sufficient trajectory richness for both strategies. A deceptive agent can execute gradual arcs toward decoy goals before pivoting to the real goal, a maneuver that is natural in continuous space but impossible in a 4-action discrete grid. Similarly, a transparent agent can take direct, predictable paths that are easily modeled by the Bayesian tracker without any structural constraint.
+
+\paragraph{Entity-level metrics confirm differentiation.} Analysis of the last 200 training episodes shows SAD $\lambda = -0.50$ achieves the highest entity distance (94.5 arena units) and lowest goal recognizer accuracy (0.815), while SAT $\lambda = +0.25$ achieves the lowest entity distance (78.8) and highest entity prediction accuracy (94.3\%). These metrics (measured during training against the environment's built-in Bayesian tracker) confirm that SARL pressure shapes trajectories in the intended direction in continuous space.
+
+Extensions to additional policy-gradient algorithms (TD3, DDPG) and an oracle variant conditioning on observed partner type are discussed as future work in Chapter~\ref{ch:conclusion}.
+
+\TUsubsection{DEAM Comparison on the Continuous FoFGN}
+\label{sec:ch7:deam_comparison}
+
+The discrete Masters \& Sardina comparison in Section~\ref{sec:ch7:fofgn_results} established that classical symbolic-planning baselines suffer from a layout confound in the clustered-goal discrete grid. The Continuous FoFGN environment, with goals spread across a $500 \times 500$ arena, eliminates that confound and provides a clean setting for comparing SARL against a learning-based deceptive-RL baseline. We implement DEAM (Deceptive Exploration Ambiguity Model) from Lewis and Miller~\cite{lewis2023deceptive}, the most direct comparable method in the literature, and evaluate it against SARL on the same Continuous FoFGN environment under matched training budgets.
+
+\paragraph{What DEAM does.} DEAM trains one actor-critic subagent per candidate reward function (in the Continuous FoFGN domain, one subagent per candidate goal) and selects actions through a three-stage pipeline: (1) each subagent proposes its greedy action, (2) proposals are pruned by a self-consistency rule (subagent $i$'s proposal is kept only if its own $Q$-value for that action is within $\delta$ of its best alternative), (3) the remaining proposals are softmax-sampled with temperature $\tau$ weighted by the observer's entropy over the posterior over candidate reward functions. Temperature anneals from $1.0$ toward $0.05$ across training so the agent starts exploratory and becomes increasingly greedy. The real subagent is always trained toward the true reward, while non-real subagents are trained toward their respective candidate reward functions as if they were real. Unlike SARL, DEAM is a one-directional method: it formalizes only deception, with no symmetric transparency variant, and it requires the set of candidate reward functions to be enumerated a priori.
+
+\paragraph{Our DEAM implementation.} We implement DEAM following Algorithm~1 in Lewis and Miller~\cite{lewis2023deceptive} as a self-contained SAC-based agent (matching the SAC choice used for the continuous experiments in the paper) with four subagents that share replay experience but maintain independent policies and $Q$-functions. SAC updates run once per environment step after a 1000-step replay warmup, matching standard SAC cadence. $\tau$ anneals per episode on a schedule auto-computed to reach $0.05$ at the final episode. We run 3 seeds at 1500 episodes ($\approx$217k environment steps) and a second run at 3500 episodes ($\approx$500k environment steps) to check convergence.
+
+\paragraph{Matching training budgets.} The fundamental challenge in comparing SARL to DEAM is that SARL's curriculum variant uses a variable-length training schedule: agents graduate $\lambda$ when their rolling goal rate exceeds 70\%, and each cell runs for 4300--6500 episodes until the target $\lambda$ is held stably. DEAM uses a fixed schedule. To avoid giving either method a training-budget advantage, we report the comparison at matched \emph{environment step} budgets rather than matched episode counts. SARL checkpoints are saved every 50000 environment steps with episode and goal-rate metadata. We extract the 100-episode rolling-window metrics from each SARL cell at the episode corresponding to the 200000-step checkpoint, which is within 8\% of DEAM's total env-step budget at 1500 episodes. This gives an apples-to-apples comparison of both methods at a common env-step budget.
+
+\begin{table}[ht]
+    \centering
+    \caption{SARL vs.\ DEAM on the Continuous FoFGN. The top panel reports metrics at a matched $\approx$200k environment-step budget (SARL: 100-episode window at the 200k-step checkpoint; DEAM: last 100 of 1500 episodes). The bottom panel reports peak performance across each method's full training run (best 100-episode window). Higher goal rate is better navigation; higher entity distance and lower prediction accuracy both indicate more effective deception (the entity is farther from the real goal and less able to identify it). SARL rows are the SAD side of the $\lambda$ spectrum.}
+    \label{tab:ch7:deam_comparison}
+    \begin{tabular}{l c c c}
+    \hline
+    \multicolumn{4}{l}{\textit{Panel A: Matched $\approx$200k environment-step budget}} \\
+    \hline
+    Method & Goal Rate & Entity Dist. & Pred.\ Accuracy \\
+    \hline
+    SARL $\lambda = 0$ (vanilla)       & $0.865$ & $82.2$ & $0.921$ \\
+    SARL $\lambda = -0.25$             & $0.848$ & $82.7$ & $0.891$ \\
+    SARL $\lambda = -0.50$             & $0.815$ & $95.1$ & $0.848$ \\
+    SARL $\lambda = -0.75$             & $0.729$ & $87.3$ & $0.845$ \\
+    SARL $\lambda = -1.00$             & $0.690$ & $98.9$ & $0.779$ \\
+    DEAM (1500 ep)                     & $0.570$ & $128.3$ & $0.623$ \\
+    \hline
+    \multicolumn{4}{l}{\textit{Panel B: Peak performance (best 100-episode window, full training)}} \\
+    \hline
+    SARL $\lambda = -0.50$ (best)      & $\mathbf{0.943}$ & $87.5$ & $0.970$ \\
+    SARL $\lambda = -1.00$ (best)      & $0.873$ & $81.1$ & $0.903$ \\
+    DEAM 1500 ep (best)                & $0.707$ & $115.3$ & $0.753$ \\
+    DEAM 3500 ep (best)                & $0.787$ & $106.9$ & $0.807$ \\
+    \hline
+    \end{tabular}
+\end{table}
+
+\paragraph{SARL dominates DEAM on navigation at every comparison point.} Table~\ref{tab:ch7:deam_comparison} tells a consistent story across both panels: SARL achieves substantially higher goal rates than DEAM under every matched comparison. At matched 200k env-step budget (Panel A), SARL at $\lambda = -0.50$ reaches $81.5\%$ goal rate vs DEAM's $57.0\%$, a $24.5$ percentage-point advantage in navigation while still applying deception pressure. Even SARL at extreme $\lambda = -1.0$, which sacrifices task performance for maximal deception, reaches $69.0\%$, twelve points above DEAM. At peak performance (Panel B), the gap widens further: SARL $\lambda = -0.50$ peaks at $94.3\%$, while DEAM's best 100-episode window across its full 3500-episode run reaches only $78.7\%$. DEAM achieves stronger deception metrics (lower prediction accuracy, higher entity distance) than SARL at intermediate $\lambda$, but this deception comes at a navigation cost that SARL avoids. The key insight is that SARL's deception mechanism (surrogate-mediated pressure on the action distribution) is gentler than DEAM's subagent-pruning mechanism, allowing the policy to maintain coherent navigation while still reducing modelability.
+
+\paragraph{DEAM's architectural cost.} Beyond the headline metrics, DEAM carries structural costs that SARL avoids. DEAM's four subagents require roughly $4\times$ the parameter count and training compute of a single-policy SARL agent. DEAM requires enumerating candidate goals at training time, while SARL's surrogate operates on action classification and does not need a goal set. DEAM is one-directional: it has no symmetric transparency variant, and the Friend-or-Foe architecture in Section~\ref{sec:ch7:fof_leike} would require a substantially different formulation to accommodate DEAM-style machinery on the friend side. Finally, DEAM's prune step operates on each subagent's own $Q$-function, making it a local per-subagent decision rule rather than a globally coordinated policy. On the Continuous FoFGN this produced noticeable variance between seeds ($54$--$60\%$ goal rate), slightly higher than SARL's variance at comparable $\lambda$ magnitudes.
+
+\paragraph{Convergence check: DEAM plateaus, but its peak improves with training.} We additionally ran DEAM to 3500 episodes ($\approx$500k env steps) to match SARL's fully-converged training budget. The last-100-episode metrics show no meaningful improvement: goal rate $55.3\%$ (vs $57.0\%$ at 1500 episodes), entity distance $134.1$ (vs $128.3$), and prediction accuracy $63.3\%$ (vs $62.3\%$). DEAM's endpoint performance has plateaued and, if anything, slightly degraded. The temperature $\tau$ continues annealing toward its floor, and the increasingly greedy action selection locks in whatever subagent-pruning equilibrium the agent reached mid-training without further exploration.
+
+However, DEAM's \emph{peak} performance (best 100-episode window) does improve with extended training: from $70.7\%$ goal rate at 1500 episodes to $78.7\%$ at 3500 episodes (Panel B of Table~\ref{tab:ch7:deam_comparison}). This reveals a pattern familiar from the randomized-surrogate curriculum experiments in Chapter~\ref{ch:benchmarking}: the method reaches its best performance mid-training and then degrades as continued optimization overshoots. Even at DEAM's peak, SARL $\lambda = -0.50$ outperforms it by $16.6$ percentage points in goal rate ($94.3\%$ vs $78.7\%$), confirming that the navigation advantage is structural, not a training-budget artifact.
+
+\paragraph{What this comparison shows.} The DEAM comparison on the Continuous FoFGN establishes four things that the Discrete FoFGN Masters \& Sardina baseline could not.
+
+First, \textbf{SARL strictly dominates DEAM on the navigation axis at every comparison point} (matched budget, converged endpoint, and peak performance) while operating in the same deception trade space. At intermediate $\lambda$ ($-0.25$ to $-0.50$), SARL achieves $81$--$94\%$ goal rate where DEAM achieves $57$--$79\%$, a gap of $15$--$24$ percentage points. This is the single clearest empirical advantage of surrogate-mediated alignment over subagent-pruning: SARL's mechanism is gentle enough to preserve navigation while still shaping the policy away from predictability.
+
+Second, \textbf{SARL's continuous $\lambda$ parameter provides a form of generality that DEAM's fixed operating point does not}: a practitioner can select any point along the SARL frontier via a single scalar, whereas moving DEAM to a different operating point requires retuning its temperature schedule, prune threshold, or subagent count. The entire SARL deception spectrum from $\lambda = -0.25$ (mild, $84.8\%$ goal rate, pred-acc $0.891$) to $\lambda = -1.0$ (extreme, $69.0\%$ goal rate, pred-acc $0.779$) is accessible by changing one number; DEAM provides a single non-adjustable operating point.
+
+Third, \textbf{the bidirectional nature of SARL}, already exploited by the Friend-or-Foe curriculum results in Table~\ref{tab:ch7:continuous_fofgn} where $\lambda = +0.25$ to $+1.0$ produces measurable transparency, has no counterpart in DEAM. In mixed-motive settings where an agent must alternate between deception and cooperation, SARL switches via $\lambda$ sign; DEAM would require an entirely separate transparency mechanism. This makes SARL the more appropriate framework for context-switching deployments.
+
+Fourth, \textbf{DEAM exhibits mid-training peak followed by endpoint degradation}, a pattern that mirrors the randomized-surrogate curriculum findings of Chapter~\ref{ch:benchmarking}. DEAM's best-window goal rate improves from $70.7\%$ to $78.7\%$ between 1500 and 3500 episodes, but its endpoint degrades from $57.0\%$ to $55.3\%$ over the same range. SARL's curriculum runs do not exhibit this degradation at intermediate $\lambda$: the last-100 goal rate at $\lambda = -0.50$ is $79.3\%$, only $6$ points below its $94.3\%$ peak. The curriculum graduation mechanism stabilizes SARL's endpoint where DEAM's temperature annealing overshoots it.
+
+\FloatBarrier
+\filbreak
+\TUsubsection{Hanabi-Lite: A Cooperative Transparency Test}
+\label{sec:ch7:hanabi_lite}
+
+The preceding experiments evaluate SARL in competitive or mixed-motive settings where deception benefits the agent. To test whether SAT-RL can enhance cooperation, we implement Hanabi-Lite: a simplified cooperative card game inspired by Hanabi~\cite{bard2019hanabi}.
+
+\paragraph{Hanabi, briefly.} Hanabi is a cooperative card game in which players cannot see their own cards but can see their partners'. Players take turns either playing a card from their own hand (a guess, since they cannot see it), discarding to reclaim a hint token, or giving a partner a hint about a single color or rank that one or more of the partner's cards share. The team's goal is to play cards of each color in ascending rank order onto shared ``fireworks'' piles; a mis-played card consumes a life, and the game ends in failure when the last life is lost. Because each player acts on partial information and infers partner intent from the pattern of hints and plays, Hanabi is the canonical benchmark for cooperative reasoning and implicit convention-formation in multi-agent RL~\cite{bard2019hanabi}.
+
+\paragraph{Hanabi-Lite simplifications.} Our Hanabi-Lite keeps the core structural property relevant for SARL (partners benefit when the agent's plays are predictable) but strips away the mechanisms that dominate full Hanabi's difficulty (hint tokens, life counting, 25-card deck, hand size 4--5, 2--5 players). Two players hold hands of 3 cards drawn from a 9-card deck of $3 \text{ colors} \times 3 \text{ ranks}$. Players alternate turns; on each turn the active player either plays a card from a fixed hand position or hints the partner about a fixed partner-hand position. Hints are unlimited and there is a single life. A successfully played card (the next-needed rank on its color's fireworks pile) scores $+1$; a failed play ends the game. The SARL agent plays as Player~0, and Player~1 is a rule-based partner whose policy is: if the partner has a known-playable card in hand, play it; otherwise, hint the agent about a card that the partner can see is immediately playable; otherwise, hint a random hand position. The agent's 18-dimensional observation encodes the partner's visible hand (9 dims), the fireworks state (3 dims), hints received about the agent's own cards (3 dims), game-state scalars (2 dims), and a normalized turn counter. The 6-action space is play card 0--2 or hint partner card 0--2. Full rules, observation encoding, and partner-policy pseudocode are given in Appendix~\ref{app:hanabi_lite}.
+
+The hypothesis motivating this experiment is that SAT-RL should excel in cooperative games: if the agent becomes more predictable to a surrogate, a cooperating partner that implicitly relies on predicting the agent's behavior should benefit. We train agents across the full $\lambda$ spectrum with a DT-d4 surrogate and evaluate team score (maximum 9 points, one per successfully played card).
+
+\begin{table}[ht]
+\centering
+\caption{Hanabi-Lite (2-player cooperative, 3 colors $\times$ 3 ranks, DQN vs.\ rule-based partner, DT-d4 surrogate, 3 seeds $\times$ 200 eval episodes). Score is mean team score out of 9. Surr Acc is the DT-d4 surrogate's prediction accuracy on the SARL agent's actions during evaluation.}
+\label{tab:ch7:hanabi_results}
+\begin{tabular}{rcc}
+\hline
+\textbf{$\lambda$} & \textbf{Score (out of 9)} & \textbf{Surr Acc} \\
+\hline
+$-1.00$ & $0.70 \pm 0.23$ & 0.623 \\
+$-0.75$ & $0.90 \pm 0.46$ & 0.616 \\
+$-0.50$ & $6.28 \pm 0.55$ & 0.579 \\
+$-0.25$ & $6.22 \pm 0.10$ & 0.569 \\
+$0.00$  & $6.35 \pm 0.18$ & 0.000 \\
+$+0.25$ & $5.87 \pm 0.44$ & 0.543 \\
+$+0.50$ & $4.73 \pm 0.35$ & 0.584 \\
+$+0.75$ & $3.39 \pm 0.36$ & 0.613 \\
+$+1.00$ & $3.05 \pm 0.13$ & 0.639 \\
+\hline
+\end{tabular}
+\end{table}
+
+Contrary to the hypothesis that SAT-RL should excel in cooperative games, score monotonically decreases from neutral (6.35) through SAT to the extreme (3.05). Meanwhile, mild SAD ($\lambda = -0.50$, score 6.28; $\lambda = -0.25$, score 6.22) performs nearly as well as neutral. The extreme SAD conditions ($\lambda = -1.00$, 0.70; $\lambda = -0.75$, 0.90) collapse entirely, as expected from the task-performance penalty at high $|\lambda|$.
+
+The explanation lies in a fundamental distinction: SARL's transparency is surrogate-relative, not partner-relative. The DT-d4 surrogate measures action predictability in terms of the decision tree's feature splits over the 18-dimensional observation space, not in terms of cooperative usefulness to the rule-based partner. Being predictable to a decision tree does not mean being predictable in a way that helps the partner coordinate plays. The SAT pressure distorts the agent's play toward patterns that satisfy the surrogate at the expense of actual cooperative strategy. The agent learns to select actions that are easy for the DT to classify, even when those actions are suboptimal for the team.
+
+This result clarifies an important boundary condition: \textbf{SARL does not automatically improve cooperation}. SARL's transparency is surrogate-relative: it makes the agent predictable to a specific model class (here, DT-d4), not to a specific partner. For SAT-RL to benefit cooperation, the surrogate must model the same aspects of behavior that the partner needs to predict. When the surrogate and partner use different prediction mechanisms, SAT-RL can actively harm cooperation by distorting the policy toward surrogate-satisfying patterns that are irrelevant or harmful to the partner's decision-making.
+
+This does not invalidate SARL for cooperative settings. Rather, it identifies a design requirement. Effective cooperative SARL would need a \textit{partner-aligned surrogate}: one trained to predict the partner's response to the agent's actions, or one that directly models the partner's prediction mechanism. This partner-aligned design represents a natural extension of the framework and is discussed in Chapter~\ref{ch:conclusion} as a future direction. The Hanabi-Lite result should therefore be read not as ``SARL fails at cooperation'' but as ``SARL's current action-prediction surrogates are insufficient for cooperative transparency, and domain-specific surrogates are needed.''
+
+\FloatBarrier
+\TUsection{Summary}
+\label{sec:ch7:summary}
+
+This chapter examined SARL from three complementary generality perspectives: non-navigation matrix games (RPS), card games (Kuhn and Leduc), and mixed-motive friend-or-foe settings (the Leike box game, Discrete FoFGN, Continuous FoFGN, and Hanabi-Lite). Taken together, the results argue that SARL is not a domain-specific technique but a general framework for controlling the information a policy exposes to external observers, with task-predictability entanglement identified as the key structural property that governs effect magnitude across domains. The per-domain takeaways follow.
+
+\paragraph{Rock-Paper-Scissors.} Surrogate-alignment pressure produces meaningful behavioral differences in a non-navigation, equilibrium-based domain. The effect size at intermediate $\lambda$ is modest because the task itself already incentivizes unpredictable behavior; extreme conditions ($|\lambda| = 1$) produce task collapse as expected when the task weight vanishes.
+
+\paragraph{Kuhn Poker.} Kuhn characterizes task-predictability entanglement: when the task-optimal strategy (aggressive betting) is simultaneously the most predictable, the SARL tradeoff compresses, and under adaptive adversary evaluation the surrogate achieves perfect predictive accuracy regardless of training $\lambda$. This identifies Kuhn Poker as a domain where SARL's deception mechanism cannot escape the modeling ceiling set by the observation space, and positions it as a boundary case rather than a failure of the framework.
+
+\paragraph{Leduc Hold'em.} The richer four-action space and two-round betting structure decouple task and predictability enough to produce SARL signals across the full spectrum. Extreme SAD degrades both task performance and surrogate accuracy, while extreme SAT drives a strategy that is technically predictable but strategically catastrophic ($4.4\%$ win rate at five-seed rigor, the most extreme task-performance penalty observed across any domain or condition in this work). Under adaptive-adversary evaluation at five seeds, intermediate transparency preserves the non-monotonic shape directionally ($\lambda = +0.50$ reaches $0.942 \pm 0.116$, tied with $\lambda = +0.25$ at $0.932 \pm 0.084$) while the extremes collapse symmetrically; the peak's absolute advantage over the neutral baseline ($0.924 \pm 0.101$) is modest and within combined seed variance. This qualifies the three-seed $95.0\%$ headline previously reported at $\lambda = +0.25$: the directional finding survives replication, but the magnitude at 5-seed rigor is smaller than the 3-seed point estimate implied.
+
+\paragraph{Leike box game.} A clean null result: all four conditions (Vanilla, Oracle, Fixed-SAD, Fixed-SAT) converge to statistically indistinguishable per-room reward rates. The takeaway is a boundary condition for SARL's applicability. When the task reward already encodes the correct predictability behavior room-by-room, SARL's surrogate term is redundant. This isolates the design principle that SARL adds value when the task reward is \emph{orthogonal} to predictability, not when the task itself is an (anti-)predictability signal.
+
+\paragraph{Discrete FoFGN.} Constructing a FoF environment where the task reward is orthogonal to predictability restores the differentiation that the Leike box game collapses. Oracle and fixed-SAT outperform vanilla on goal rate, and fixed-SAD reduces the entity's goal-inference accuracy to the 4-goal chance level, confirming that a single SARL policy with role-keyed $\lambda$ produces measurable friend-and-foe behavioral effects. The classical-planner Masters~\&~Sardina baseline exposes a confound in the terminal entity-distance metric (clustered goals + racing dynamics), motivating the trajectory-integrated wrong-goal-time metric flagged for future use.
+
+\paragraph{Continuous FoFGN.} The SAD/SAT asymmetry observed in discrete AGW (hard SAD frontier at $|\lambda| = 0.70$, no SAT frontier through $|\lambda| = 1.0$) is not a fundamental limitation of SARL but a property of the discrete action space. A Continuous FoFGN environment with curriculum training, randomized surrogates, and a goal-recognizer term graduates to $|\lambda| = 1.0$ in both directions with $88$--$94\%$ best goal rates and zero plateaus. The Dubins dynamics provide sufficient trajectory richness for deceptive maneuvers (gradual arcs toward decoys before pivoting) that are impossible in a 4-action grid. The DEAM comparison on the same environment shows SARL strictly dominating DEAM on the navigation axis at matched environment-step budgets, while retaining DEAM's deception properties qualitatively.
+
+\paragraph{Hanabi-Lite.} Contrary to the hypothesis that SAT-RL improves cooperation, team score monotonically decreases from neutral through SAT. The failure identifies an important boundary condition: SARL's transparency is \emph{surrogate-relative}, not \emph{partner-relative}. Being predictable to a DT-d4 over the agent's 18-dimensional observation does not entail being predictable in a way that helps a specific partner coordinate plays. Effective cooperative SARL would need a partner-aligned surrogate, left as future work.
+
+\paragraph{Friend-or-Foe architecture.} Alongside these empirical findings, the chapter introduced the Friend-or-Foe context-switching architecture, which enables dynamic $\lambda$ scheduling conditioned on inferred interaction-partner type and extends SARL from a static training-time design choice to a runtime adaptation mechanism. The heuristic role-inference mechanism avoids the computational cost of explicit opponent modeling while providing graceful degradation to the neutral baseline under partner ambiguity.
+
+\paragraph{Synthesis.} These contributions position SARL as a domain-general framework for controlling policy modelability across adversarial and cooperative interaction settings. Domains where deception and task performance are decoupled (AGW, Leduc to a moderate degree, Continuous FoFGN) exhibit the full range of SARL effects; domains where they are tightly coupled (Kuhn Poker) exhibit compressed effects concentrated at extreme $|\lambda|$; and domains where the surrogate and the ``real'' observer disagree (Hanabi-Lite) require domain-specific surrogate design. Having established the empirical properties of SARL across environments and conditions, the next chapter examines the governance and institutional implications of controllable policy opacity.

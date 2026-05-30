@@ -1,0 +1,170 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+
+\graphicspath{{./}{images/}}
+
+\usetheme{tulsa_modern}
+\talkshorttitle{Controllable Opacity \textperiodcentered{} Shymanski \& Sen}
+\talkvenue{RaD-AI @ AAMAS 2026}
+
+\title{Controllable Opacity in Reinforcement Learning}
+\subtitle{Governing When Transparency Should Yield to Strategy}
+\author{\textbf{Joe Shymanski} \quad Sandip Sen}
+\institute{The University of Tulsa}
+\date{RaD-AI Workshop \textperiodcentered{} AAMAS 2026}
+
+\begin{document}
+
+% ---------- 1. Title ----------
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ---------- 2. Motivation ----------
+\begin{frame}{The Transparency Dichotomy Is Incomplete}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.62\textwidth}
+    The default framing in RL research:
+    \begin{itemize}
+      \item \emphblue{Transparency} = morally good, deployment-ready.
+      \item \emphgold{Opacity} = adversarial, dangerous.
+    \end{itemize}
+    \vspace{0.3em}
+    Real deployments don't fit:
+    \begin{itemize}
+      \item Transparent to regulators, opaque to attackers, legible to teammates --- \emph{at the same time}.
+      \item Refusal policies must be \emph{auditable} without being \emph{reverse-engineerable}.
+      \item Full disclosure can \emph{destabilize} cooperation, not stabilize it.
+    \end{itemize}
+    \column{0.36\textwidth}
+    \begin{block}{Our position}
+      Modelability should be \emphaccent{calibrated}, not maximized or minimized.\\[0.4em]
+      The question is \emph{governance}, not morality.
+    \end{block}
+  \end{columns}
+\end{frame}
+
+% ---------- 3. Failure modes ----------
+\begin{frame}{When Universal Transparency Backfires}
+  \begin{block}{Three of six examples from the paper}
+    \begin{itemize}
+      \item \emphblue{Appropriate non-compliance.} A care-robot whose refusal thresholds are fully modelable becomes \emph{gameable} --- selective opacity preserves audit without enabling exploit.
+      \item \emphblue{Cheap-talk equilibrium collapse.} Full disclosure can erase mutually-beneficial equilibria when interests partially diverge (information design, Bayesian persuasion).
+      \item \emphblue{Metric gaming (Goodhart).} Transparent evaluation criteria incentivize gaming the proxy, not the goal.
+    \end{itemize}
+  \end{block}
+  \vspace{0.2em}
+  Three more in the paper: coordination under risk asymmetry, adversarial defense, institutional risk cascades.
+\end{frame}
+
+% ---------- 4. SARL recap ----------
+\begin{frame}{SARL: Modelability as a Tunable Parameter}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.52\textwidth}
+    \begin{itemize}
+      \item \emphblue{Surrogate-Augmented RL} embeds a small interpretable surrogate of the policy into the training loop.
+      \item Single signed knob: \quad $\lambda \in [-1, 1]$
+      \begin{itemize}
+        \item $\lambda < 0$: resist surrogate fidelity \emph{(SAD-RL)}
+        \item $\lambda = 0$: standard RL
+        \item $\lambda > 0$: encourage fidelity \emph{(SAT-RL)}
+      \end{itemize}
+      \item Modelability becomes an \emphaccent{explicit design variable}, not an emergent side-effect.
+    \end{itemize}
+    \column{0.46\textwidth}
+    \begin{center}
+      \includegraphics[width=\linewidth,height=4.8cm,keepaspectratio]{SARL_Reward_Function.png}\\[0.2em]
+      {\scriptsize\itshape Unified SARL reward across the signed $\lambda$ spectrum.}
+    \end{center}
+  \end{columns}
+\end{frame}
+
+% ---------- 5. Reframe ----------
+\begin{frame}{Opacity Is Contextual, Not Categorical}
+  \begin{block}{The reframing}
+    \emph{Transparent to whom? Under what role? Subject to what oversight?}\\[0.3em]
+    Modelability is a \emphaccent{relational design variable}, not a fixed moral property of a policy.
+  \end{block}
+  \vspace{0.4em}
+  Implications:
+  \begin{itemize}
+    \item Different observers (regulators, partners, adversaries) can be granted \emph{different inferential access}.
+    \item ``Should AI be transparent?'' is the wrong question. ``Who governs the dial?'' is the right one.
+    \item Both extremes are policy choices that demand justification --- and oversight.
+  \end{itemize}
+\end{frame}
+
+% ---------- 6. Five mechanisms ----------
+\begin{frame}{Five Governance Mechanisms}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.49\textwidth}
+    \begin{itemize}
+      \item \emphblue{Modelability budgets.} Cap cumulative predictive advantage an observer can extract --- analogous to differential-privacy budgets.
+      \item \emphblue{Role-based $\lambda$ assignment.} Least-modelability privilege --- defenders, auditors, attackers each get a principled $\lambda$.
+      \item \emphblue{Adaptive $\lambda$ under oversight.} Runtime assurance: the controller may tune $\lambda$, but only within certified bounds enforced by a separate supervisor.
+    \end{itemize}
+    \column{0.49\textwidth}
+    \begin{itemize}
+      \item \emphblue{Transparency thresholds.} Safety-critical systems carry a mandatory legibility floor.
+      \item \emphblue{Auditability artifacts.} Logged $\lambda$ values, surrogate documentation, retrievable compliance evidence.
+    \end{itemize}
+    \vspace{0.6em}
+    \emphaccent{All five are mechanisms, not policies.} Concrete operationalization is open research.
+  \end{columns}
+\end{frame}
+
+% ---------- 7. Dual-use ----------
+\begin{frame}{Dual-Use, Named Directly}
+  \begin{itemize}
+    \item Controllable opacity is dual-use by construction.
+    \item Concrete misuse risks the paper names:
+    \begin{itemize}
+      \item engineered concealment of harmful behavior,
+      \item manipulative persuasion (selective disclosure to humans),
+      \item evasion of oversight or auditing.
+    \end{itemize}
+    \item Our position is \emph{not} that opacity is safe by default --- it's that the dial \emph{exists}, and pretending otherwise leaves it ungoverned.
+  \end{itemize}
+  \vspace{0.3em}
+  \begin{block}{Governance frame}
+    \emphaccent{Capabilities that enable robustness can enable misuse.} The response is institutional structure, not denial of the capability.
+  \end{block}
+\end{frame}
+
+% ---------- 8. Takeaways ----------
+\begin{frame}{Takeaways}
+  \begin{itemize}
+    \item Modelability is \emphblue{tunable} --- one signed knob captures both deception and transparency.
+    \item Universal transparency is incomplete --- it has documented failure modes in coordination, privacy, robustness, and incentive design.
+    \item Treat opacity as a \emphaccent{governed institutional resource}: budgets, roles, runtime assurance, transparency floors, auditability.
+    \item Operationalizing these mechanisms is the next research agenda --- we'd like collaborators here.
+  \end{itemize}
+\end{frame}
+
+% ---------- 9. Thanks ----------
+\begin{frame}{Thank You}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.62\textwidth}
+    \emphblue{\Large Questions?}\\[0.6em]
+    \emphaccent{Empirical companion --- AAMAS main track:}
+    \begin{itemize}\setlength\itemsep{0.05em}
+      \item \emph{Surrogate-Augmented Deception in RL (SAD-RL)}
+      \item Wednesday, 10:45 AM--12:30 PM
+      \item LEARN 7 --- Social, Evolutionary and Swarm Learning
+      \item Room: Hermes
+    \end{itemize}
+    \vspace{0.4em}
+    \texttt{joe-shymanski@utulsa.edu}
+    \column{0.35\textwidth}
+    \begin{center}
+      \includegraphics[width=0.85\linewidth,height=4cm,keepaspectratio]{aamas2026logo.jpg}
+    \end{center}
+  \end{columns}
+\end{frame}
+
+\end{document}

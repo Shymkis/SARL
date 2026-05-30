@@ -1,0 +1,83 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.venv/
+venv/
+env/
+.env
+.env.*
+.ipynb_checkpoints/
+
+# Build / packaging
+dist/
+build/
+
+# Test
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code machine-local state
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+**/.claude/settings.local.json
+**/.claude/scheduled_tasks.lock
+
+# Model checkpoints and large arrays (bulk distributed via Zenodo for the public release)
+*.pth
+*.pt
+*.pkl
+*.npz
+*.npy
+*.h5
+*.ckpt
+*.safetensors
+
+# ...except the canonical reference checkpoints used by the dissertation
+!experiments/common/envs/gridworld/models/saved/
+!experiments/common/envs/gridworld/models/saved/**
+!experiments/common/envs/sam/models/saved/
+!experiments/common/envs/sam/models/saved/**
+
+# Experiment outputs
+experiments/**/results/
+experiments/**/runs/
+experiments/**/wandb/
+experiments/**/tb_logs/
+experiments/**/logs/
+results/
+runs/
+wandb/
+
+# TeX auxiliaries (regeneratable from .tex source)
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.bbl
+*.blg
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.nav
+*.snm
+*.vrb
+
+# Regeneratable PDF page-render artifacts from annotated drafts
+dissertation/drafts/_annot_previews/
+
+# Misc editor / scratch
+*.swp
+*.bak
+*.orig
