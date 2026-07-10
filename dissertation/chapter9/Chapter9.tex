@@ -43,7 +43,7 @@ Taken together, the results support five overarching conclusions.
 
 Table~\ref{tab:ch9:cross_domain_summary} consolidates the quantitative evidence for the non-monotonic robustness claim across all seven domains studied in this dissertation, with pointers to the source table in each chapter for auditability.
 
-\begin{table}[ht]
+\begin{table}
     \centering
     \caption{Cross-domain summary of SARL performance under adaptive adversary evaluation. Each row reports the best-performing intermediate~$\lambda$ for that domain, the SARL result at that~$\lambda$, the vanilla ($\lambda = 0$) baseline, and the strongest non-SARL baseline when one is reported in the source chapter. ``Gap'' is the signed percentage-point difference between SARL and the strongest comparison baseline available for that row: the best non-SARL baseline (MORL) when one is reported, as for AGW $10 \times 10$ (gap vs.\ MORL $w = +0.75$) and SaM (gap vs.\ MORL $w = -0.50$); the DEAM baseline for Continuous FoFGN (where DEAM is the domain-specialized deception baseline and vanilla within-framework already achieves $86.5\%$); and vanilla for Leduc Hold'em, RPS, and Kuhn Poker, where no dedicated non-SARL baseline is reported. The AGW $25 \times 25$ row reports degradation ($\Delta$ in percentage points from matched-training to adaptive evaluation), not absolute goal rate: smaller drop is better and Gap is the reduction in drop relative to vanilla. The Continuous FoFGN row ($\dagger$) reports training goal rate at matched $200$k env-step compute, not adaptive evaluation. RPS and Kuhn Poker are marked as null or entangled results: SARL produces no meaningful separation from vanilla because the task-predictability relationship is structurally entangled in these domains. All SARL numbers are from the intermediate~$\lambda$ with the strongest result under adaptive evaluation; extreme~$|\lambda|$ values are reported in the source chapters for completeness but are not the operating point recommended here (see Section~\ref{sec:practitioner_guide}).}
     \label{tab:ch9:cross_domain_summary}
@@ -63,7 +63,7 @@ Table~\ref{tab:ch9:cross_domain_summary} consolidates the quantitative evidence 
     \end{tabular}
 \end{table}
 
-\begin{figure}[htp]
+\begin{figure}
     \centering
     \includegraphics[width=0.95\linewidth]{chapter9/images/golden_cross_domain.png}
     \caption{Non-monotonic adaptive robustness across three domains, with each domain's vanilla baseline subtracted so the baselines align at zero and the shape of the $\lambda$-dependence is visible despite very different absolute levels. Blue circles: Adversarial Grid World ($10 \times 10$, fixed-$\lambda$ SARL, DT-d4 adaptive adversary at out-of-distribution stress density $p_{\text{obs}} = 0.50$, three seeds; vanilla = $66.7\%$; source Table~\ref{tab:ch4:sarl_morl_matched}). Green squares: Sharks and Minnows (randomized-surrogate curriculum, frozen-policy eval against the adaptive shark adversary, five seeds for intermediate cells; vanilla = $54.1\%$; source Table~\ref{tab:ch4:sam_adaptive_eval}). Red triangles: Leduc Hold'em (raise-happy adaptive opponent, five seeds; vanilla = $92.4\%$; source Table~\ref{tab:ch7:leduc_adaptive}). Shaded bands are $\pm 1$ seed standard deviation for SaM and Leduc, where per-seed replicates are readily available; AGW is plotted as point estimates only, with the three-seed bootstrap confidence intervals reported in Chapter~\ref{ch:core_results} (Table~\ref{tab:ch4:sarl_morl_matched}) rather than duplicated here. Each domain has an interior advantage relative to its own vanilla baseline and a two-sided degradation at $|\lambda| \to 1$, but the \emph{location} and \emph{amplitude} of the interior advantage are domain-specific: AGW peaks at $\lambda = -0.25$ (mild SAD), SaM shows a bidirectional peak at $|\lambda| = 0.25$, and Leduc Hold'em shows a narrower interior advantage near the neutral baseline with a sharp SAT-side drop at $\lambda = +1.0$. The figure is the single cross-domain visual complement to Table~\ref{tab:ch9:cross_domain_summary}.}
@@ -74,6 +74,7 @@ Two observations from Table~\ref{tab:ch9:cross_domain_summary} and Figure~\ref{f
 
 The scalability evidence in this dissertation is measured. The non-monotonic \emph{degradation mechanism} replicates cleanly at $25 \times 25$ AGW (vanilla drops $23.9$ percentage points under adaptive pressure while intermediate $\lambda$ drops $16$--$19$ percentage points), and this reduced-degradation benefit is the primary scalability finding the dissertation carries forward. Absolute-rate differences between conditions compress at the larger scale, within five-seed variance of vanilla. A follow-up extended-training experiment at the same scale and obstacle density ($25 \times 25$, $p_{\text{obs}} = 0.50$, $3000$ episodes, three seeds per intermediate cell; Table~\ref{tab:ch4:scalability_25x25_3k}) did not widen the absolute-rate gap: doubling the training budget produced a modest $+3.2$ percentage-point sign-flip for $\lambda = +0.25$ against vanilla that is within combined seed variance, and a cold-start convergence failure for $\lambda = -0.25$ on one of three seeds. The compression of absolute-rate differences is therefore best read as a genuine property of the larger state space rather than an artifact of undersampled training. The continuous-domain results (SaM, Continuous FoFGN) suggest that SARL's value proposition is strongest in environments with rich trajectory spaces where multiple equally-efficient paths exist with different learnability profiles, a property that continuous dynamics provide naturally but discrete grids must scale to achieve. The $50 \times 50$ AGW environment exceeded the vanilla DQN's convergence capacity entirely ($0\%$ goal rate on all cells), establishing an upper bound on the current training infrastructure's reach. Curriculum graduation and deeper networks are the natural remaining remedies, but neither was explored at this scale.
 
+\pagebreak
 \TUsection{A Practitioner's Guide to SARL}
 \label{sec:practitioner_guide}
 
@@ -95,7 +96,7 @@ The first decision is whether SARL is the right tool at all. The evidence in thi
 
 Across all chapters, a single hyperparameter set was used as the ``default'' unless explicitly varied. These defaults reflect what consistently worked in the results reported above.
 
-\begin{table}[ht]
+\begin{table}
     \centering
     \caption{Recommended SARL hyperparameter defaults, based on the best-performing configurations across AGW, SaM, and the FoFGN environments.}
     \label{tab:ch9:sarl_defaults}
@@ -146,7 +147,6 @@ Five failure modes were observed often enough during the experiments to be worth
 
 A complete single-environment SARL study at the level of rigor used in Chapter~\ref{ch:core_results} requires approximately: $3$--$5$ seeds $\times$ $7$--$9$ $\lambda$ values $\times$ $1000$--$3000$ training episodes $\times$ $200$--$1000$ environment steps per episode, followed by $200$ evaluation episodes per cell against the adaptive adversary. On a typical CPU this is approximately $10$--$30$ hours of wall time per environment for training plus $2$--$6$ hours for evaluation. GPU acceleration helps only for workloads with larger networks (DEAM's per-goal Q-functions, deep behavioral-cloning surrogates). For small-MLP policies like the ones used throughout this dissertation, the host-device transfer overhead can exceed the compute speedup, and a well-utilized CPU is often competitive with mid-range CUDA hardware. Parallel execution across multiple nodes with a per-cell skip-if-exists protocol cuts total wall-time roughly linearly with the number of nodes, at the cost of an additional synchronization step between runs.
 
-\FloatBarrier
 \TUsection{Limitations}
 \label{sec:limitations}
 
@@ -215,6 +215,7 @@ The adaptive gate-based curriculum developed in Chapter~\ref{ch:adaptive_modelin
 
 An alternative implementation direction is the auxiliary task approach suggested by Jaderberg~\textit{et al.}~\cite{jaderberg2016reinforcement}: rather than modifying the terminal reward, train an auxiliary network head that predicts the agent's own actions and use its loss to directly shape internal representations. This avoids the reward confound at extreme $|\lambda|$ entirely, since the auxiliary loss operates on representations rather than reward magnitude. We did not include auxiliary-task SARL as a head-to-head baseline in this dissertation because reward-based SARL is the minimal and algorithm-agnostic incarnation of surrogate-mediated alignment (it compiles down to a one-line modification of the terminal reward for any RL algorithm that already accepts a scalar reward), and a clean isolation of the modelability mechanism required keeping the learning loop otherwise unchanged. Auxiliary-task SARL is instead positioned here as the first mechanistically distinct implementation of the same core objective, and a matched comparison between reward-based and auxiliary-task SARL on AGW, SaM, and the Continuous FoFGN is the single future-work experiment most likely to be immediately actionable: it reuses the existing environments, surrogates, and evaluation protocols and adds only a new agent head.
 
+\pagebreak
 \TUsubsection{Stronger Adaptive Opponents and Co-Evolutionary Dynamics}
 \label{subsec:future_adversaries}
 

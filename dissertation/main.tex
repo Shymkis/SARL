@@ -108,14 +108,35 @@
 \usepackage{subcaption}
 \usepackage{placeins}   % provides \FloatBarrier to prevent figures drifting past section boundaries
 \usepackage{float}       % provides [H] placement specifier to keep tables under their headings
+\usepackage{needspace}   % reserve space before headings so they are not stranded at a page bottom
 
 % Added by Richard D Redner 2017-08-16
 % If, in the List of Tables or List of Figures, the figure/table numbers
 % colide with the text, increase the 3.5em until the spacing looks good.
 % For consistency, set both the same.
-\usepackage[titles]{tocloft} 
+\usepackage[titles]{tocloft}
 \cftsetindents{figure}{0em}{3.5em}
 \cftsetindents{table}{0em}{3.5em}
+
+% Widow/orphan control (graduate-school format review)
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+% Spacing between List of Tables / List of Figures entries
+% (entries stay single-spaced internally; this adds a blank-line gap before each)
+\setlength{\cftbeforetabskip}{\baselineskip}
+\setlength{\cftbeforefigskip}{\baselineskip}
+
+% Relax float placement so large figures/tables may share a page with text
+% instead of being pushed onto near-empty float pages (reduces mid-chapter
+% whitespace). Standard "less picky float" values.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.85}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
 
 % Modified by Richard D. Redner on February 1, 2016.
 % Uncomment \pdffalse if you are using plain LaTeX.
@@ -179,10 +200,10 @@
 \fifthmember{Dale Schoenefeld}   % as needed
 % \sixthmember{Sixth Member}   % as needed
 
-\numofpages{236}                    % number of pages in the document
+\numofpages{235}                    % number of pages in the document
 \numofchapters=9                   % number of chapters in the document
 \lastchapter{Conclusions}	  % the title of the last numbered chapter
-\numofabstractwords{294}            % number of words in the abstract
+\numofabstractwords{292}            % number of words in the abstract
 
 %
 % If this is a thesis use \thesistrue

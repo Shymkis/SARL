@@ -22,6 +22,12 @@ The complete codebase used to produce every result reported in this dissertation
 \TUappendix{Hyperparameter Reference}
 \label{app:hyperparameters}
 
+% Appendix B sections are each followed by a page-filling [ht] table; reserve
+% enough vertical space to keep each section heading with its table (restored
+% before Appendix C, whose sections are short text). -JS
+\let\TUsectionSaved\TUsection
+\def\TUsection#1{\needspace{0.6\textheight}\section{\bf #1}}
+
 This appendix consolidates the environment configurations, agent architectures, surrogate model parameters, training protocols, evaluation protocols, curriculum schedules, and random seeds used across every experiment reported in this dissertation. Where individual experiments override the defaults listed here, the override is documented in the relevant chapter and in the relevant table caption.
 
 \TUsection{Environment Configurations}
@@ -174,11 +180,10 @@ This appendix consolidates the environment configurations, agent architectures, 
 \end{table}
 
 \FloatBarrier
-\filbreak
 \TUsection{Surrogate Model Configurations}
 \label{sec:app:surrogates}
 
-\begin{table}[H]
+\begin{table}[ht]
     \centering
     \caption{The six surrogate model families used in the cross-surrogate comparison of Chapter~\ref{ch:benchmarking} and as the training surrogate in environments throughout this dissertation. All implementations use the scikit-learn library where applicable, with the exception of the BC surrogate which is implemented in PyTorch.}
     \label{tab:app:surrogates}
@@ -198,11 +203,10 @@ This appendix consolidates the environment configurations, agent architectures, 
 \end{table}
 
 \FloatBarrier
-\filbreak
 \TUsection{SARL Training Protocol}
 \label{sec:app:sarl_protocol}
 
-\begin{table}[H]
+\begin{table}[ht]
     \centering
     \caption{Defaults for the SARL training loop and the alignment-parameter ($\lambda$) sweep. Refit cadence and rolling-window length differ by environment per the rationale in Chapter~\ref{ch:sarl_framework}; defaults shown are for the $10 \times 10$ AGW. Where an experiment overrides any of these, the override is documented in the chapter introducing the experiment.}
     \label{tab:app:sarl_protocol}
@@ -228,11 +232,10 @@ This appendix consolidates the environment configurations, agent architectures, 
 \end{table}
 
 \FloatBarrier
-\filbreak
 \TUsection{Adaptive Evaluation Protocol}
 \label{sec:app:adaptive_eval}
 
-\begin{table}[H]
+\begin{table}[ht]
     \centering
     \caption{The adaptive adversary evaluation protocol used throughout this dissertation. The protocol is environment-agnostic: a held-out adversary observes the frozen policy's actions, refits a surrogate at a fixed cadence, and applies environment-specific pressure (obstacle placement in AGW, interception in SaM, raise-aggression in poker) based on the surrogate's predictions.}
     \label{tab:app:adaptive_eval}
@@ -297,6 +300,7 @@ All experiments were implemented in Python~$3.10$. Reinforcement learning agents
 A complete single-environment SARL study at the level of rigor used in Chapter~\ref{ch:core_results} requires approximately $3$--$5$ seeds $\times$ $7$--$9$ $\lambda$ values $\times$ $1000$--$3000$ training episodes $\times$ $200$--$1000$ environment steps per episode, followed by $200$ adaptive-evaluation episodes per cell. Exact wall-time per environment depends on hardware; representative ranges are reported in Section~\ref{sec:practitioner_guide} of Chapter~\ref{ch:conclusion}.
 
 \FloatBarrier
+\let\TUsection\TUsectionSaved
 \TUappendix{Hanabi-Lite Environment Details}
 \label{app:hanabi_lite}
 

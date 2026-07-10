@@ -34,7 +34,14 @@ The unified episode-level reward is given by:
 R = (1 - |\lambda|)\,P + \lambda\,(2A - 1).
 \end{equation}
 
-This formulation reduces to pure task optimization when $\lambda = 0$, yielding $R = P$. At the extrema, $\lambda = +1$ induces maximal transparency by maximizing surrogate accuracy, while $\lambda = -1$ induces maximal deception by minimizing it. Since both $P$ and $(2A - 1)$ lie in $[-1,1]$, the reward $R$ is bounded within $[-1,1]$ for all valid $\lambda$, ensuring stable learning dynamics. For any fixed $P$ and $A$, the reward $R(\lambda)$ is piecewise linear in $\lambda$ with a kink at $\lambda = 0$; the slope on each side is determined by the sign of $P$ and the value of $(2A - 1)$, so when $A > 0.5$, the rewarding-accuracy (SAT) side is steeper than the penalizing-accuracy (SAD) side, and when $A < 0.5$ the asymmetry inverts. Figure~\ref{fig:reward_function} plots this behavior for a representative failure-with-moderately-accurate-surrogate episode ($P = -1$, $A = 0.75$).
+This formulation reduces to pure task optimization when $\lambda = 0$, yielding $R = P$. At the extrema, $\lambda = +1$ induces maximal transparency by maximizing surrogate accuracy, while $\lambda = -1$ induces maximal deception by minimizing it. Since both $P$ and $(2A - 1)$ lie in $[-1,1]$, the reward $R$ is bounded within $[-1,1]$ for all valid $\lambda$, ensuring stable learning dynamics. For any fixed $P$ and $A$, the reward $R(\lambda)$ is piecewise linear in $\lambda$ with a kink at $\lambda = 0$; the slope on each side is determined by the sign of $P$ and the value of $(2A - 1)$, so when $A > 0.5$, the rewarding-accuracy (SAT) side is steeper than the penalizing-accuracy (SAD) side, and when $A < 0.5$ the asymmetry inverts. Figure~\ref{fig:reward_function}
+\begin{figure}
+    \centering
+    \includegraphics[width=.4\linewidth]{chapter3/images/SARL Reward Function.png}
+    \caption{Unified SARL reward as a function of alignment parameter $\lambda$ for a representative task-failure episode with a moderately accurate surrogate ($P = -1$, $A = 0.75$). The solid curve is the non-smooth reward $R$ (Equation~\ref{eq:ch3:unified_reward}): piecewise linear in $\lambda$ with a kink at $\lambda = 0$, rising more steeply on the SAT (positive $\lambda$) side than the SAD (negative $\lambda$) side because $A > 0.5$. The dashed curve is the smoothed variant $R_s$ (Equation~\ref{eq:ch3:unified_reward_smooth}) used when $\lambda$ itself must be optimized by gradient descent. Positive $\lambda$ encourages surrogate fidelity (transparency); negative $\lambda$ discourages it (opacity).}
+    \label{fig:reward_function}
+\end{figure}
+plots this behavior for a representative failure-with-moderately-accurate-surrogate episode ($P = -1$, $A = 0.75$).
 
 Per episode $e$, surrogate accuracy is computed as the fraction of correctly predicted actions on a held-out validation split $\mathcal{V}_e \subseteq \mathcal{B}_e$:
 \begin{equation}
@@ -42,13 +49,6 @@ Per episode $e$, surrogate accuracy is computed as the fraction of correctly pre
     \label{eq:accuracy}
 \end{equation}
 where $\varepsilon > 0$ is a tolerance whose value depends on the action space. In continuous-action domains (e.g., Sharks and Minnows) the action components are normalized to $[-1, +1]$, giving a total range of $2$; we use $\varepsilon = 0.5$, which covers $25\%$ of that range. This is the continuous analogue of the discrete four-action grid in AGW, where a single predicted action likewise covers $1/|\mathcal{A}| = 25\%$ of the action space. The tolerance therefore places the continuous-action and discrete-action surrogates on comparable footing: in both cases a ``correct'' prediction corresponds to approximately a quarter of the available action space. For discrete actions we use strict equality ($\varepsilon = 0$). The per-episode $A_e$ serves as the single-sample empirical estimate of $\mathrm{Acc}(\hat{\pi}_\psi, \tau_e)$; across episodes, these samples form the Monte Carlo basis for the expectation in $M(\pi, \mathcal{G})$.
-
-\begin{figure}[ht]
-    \centering
-    \includegraphics[width=.4\linewidth]{chapter3/images/SARL Reward Function.png}
-    \caption{Unified SARL reward as a function of alignment parameter $\lambda$ for a representative task-failure episode with a moderately accurate surrogate ($P = -1$, $A = 0.75$). The solid curve is the non-smooth reward $R$ (Equation~\ref{eq:ch3:unified_reward}): piecewise linear in $\lambda$ with a kink at $\lambda = 0$, rising more steeply on the SAT (positive $\lambda$) side than the SAD (negative $\lambda$) side because $A > 0.5$. The dashed curve is the smoothed variant $R_s$ (Equation~\ref{eq:ch3:unified_reward_smooth}) used when $\lambda$ itself must be optimized by gradient descent. Positive $\lambda$ encourages surrogate fidelity (transparency); negative $\lambda$ discourages it (opacity).}
-    \label{fig:reward_function}
-\end{figure}
 
 \TUsubsection{Behavior at Extreme $|\lambda|$}
 When $|\lambda| = 1$, the task weight $(1 - |\lambda|)$ reaches zero and the agent optimizes solely for modelability. This is by design: the formulation is a clean linear interpolation between task performance and surrogate alignment, and $|\lambda| = 1$ represents the behavioral extreme where predictability control fully governs the objective. The performance degradation observed at $|\lambda| = 1$ is therefore expected and informative, demonstrating that unconstrained modelability optimization conflicts with task objectives. Practitioners who require task performance should use intermediate $\lambda$ values; the non-monotonic robustness results in Chapter~\ref{ch:adaptive_modeling} confirm that intermediate values (approximately $|\lambda| \in [0.25, 0.50]$) achieve the best balance.
@@ -82,18 +82,17 @@ For sufficiently small $\delta$ (e.g., $\delta \leq 10^{-2}$), $R_s$ closely app
 
 \TUsection{Training Algorithm}
 
-SARL enhances a standard reinforcement-learning pipeline by adding a surrogate-based feedback signal to the training loop. During training, the agent interacts with the environment normally. After each episode concludes, a surrogate is trained on the episode's state-action pairs to approximate the agent's policy. Its predictive accuracy then modifies the reward signal according to Equation~\ref{eq:ch3:unified_reward}. Figure~\ref{fig:architecture} summarizes the full pipeline.
-
-\begin{figure}[t]
+SARL enhances a standard reinforcement-learning pipeline by adding a surrogate-based feedback signal to the training loop. During training, the agent interacts with the environment normally. After each episode concludes, a surrogate is trained on the episode's state-action pairs to approximate the agent's policy. Its predictive accuracy then modifies the reward signal according to Equation~\ref{eq:ch3:unified_reward}. Figure~\ref{fig:architecture}
+\begin{figure}
     \centering
     \includegraphics[width=\linewidth]{chapter3/images/SARL Architecture.png}
     \caption{SARL architecture diagram. The blue components represent the agent's RL training loop, while those in red represent the adversary. The dotted green shapes are the surrogate augmentations to the training process, where the surrogate model is trained to mimic the agent's policy and its accuracy enters the reward signal.}
     \label{fig:architecture}
 \end{figure}
+summarizes the full pipeline.
 
-SARL is compatible with a wide range of RL algorithms (DQN, PPO, DDPG), as it modifies only the reward structure. Algorithm~\ref{alg:sarl_core} presents the domain- and policy-agnostic training loop.
-
-\begin{algorithm}[t]
+SARL is compatible with a wide range of RL algorithms (DQN, PPO, DDPG), as it modifies only the reward structure. Algorithm~\ref{alg:sarl_core}
+\begin{algorithm}
 \caption{SARL Training Procedure}
 \label{alg:sarl_core}
 \begin{algorithmic}[1]
@@ -118,6 +117,7 @@ SARL is compatible with a wide range of RL algorithms (DQN, PPO, DDPG), as it mo
 \EndFor
 \end{algorithmic}
 \end{algorithm}
+presents the domain- and policy-agnostic training loop.
 
 The surrogate and policy operate asynchronously. The surrogate is refit every $N_{\mathrm{update}}$ episodes (default $10$) on the most recent rolling window of episode data, and the same surrogate scores intermediate episodes; in-sample fit on $\mathcal{B}_e$ is intentional, since the SARL reward is meant to measure the modelability of the current policy under the current surrogate. The surrogate does not interfere with step-by-step action selection during training, ensuring SARL remains algorithm-agnostic.
 
@@ -138,7 +138,7 @@ We study six surrogate configurations spanning a wide range of capacity and indu
 
 Hyperparameters for all families are summarized in Table~\ref{tab:surrogate_params}.
 
-\begin{table}[ht]
+\begin{table}
     \centering
     \caption{Surrogate observer hyperparameters. Each row is a distinct surrogate configuration used throughout this dissertation; decision trees at different depths share a fitting algorithm but differ substantially in expressiveness (see Chapter~\ref{ch:benchmarking}). Under randomized-surrogate training (Section~\ref{sec:ch3:randsurr_protocol}), these hyperparameters may be resampled on a per-episode basis.}
     \label{tab:surrogate_params}
@@ -158,22 +158,15 @@ Hyperparameters for all families are summarized in Table~\ref{tab:surrogate_para
 
 Unless stated otherwise, the default surrogate for single-surrogate experiments is DT-d4 (decision tree, depth 4), which provides a moderate balance of capacity and interpretability.
 
+\pagebreak
 \TUsection{Experimental Environments}
 \label{sec:ch3:environments}
 
 \TUsubsection{Adversarial Grid World (AGW)}
 \label{sec:ch3:agw}
 
-The AGW domain is a discrete grid navigation environment, with default size $10 \times 10$ (chapter-specific variations are noted where used). At the start of each episode the agent is placed at the top-left corner and must reach a uniformly random goal cell; an adversary dynamically places obstacles to impede navigation. The adversary has no direct knowledge of the goal location and operates only on the agent's past actions and predicted next action, subject to a minimum distance constraint from the agent. Episodes terminate upon goal arrival or after a maximum of 100 steps (default; chapter-specific caps noted where used). The observation space is 13-dimensional (Table~\ref{tab:obs_features}), all features normalized to $[-1,1]$. The action space is $\mathcal{A} = \{\texttt{UP},\texttt{DOWN},\texttt{LEFT},\texttt{RIGHT}\}$; the agent may attempt any action at any time, but actions directed into a wall or obstacle result in the agent remaining in place for that timestep. The base task signal is $P = +1$ for reaching the goal and $P = -1$ for failure. Figure~\ref{fig:gw_snapshot} shows a single timestep.
-
-\begin{figure}[ht]
-    \centering
-    \includegraphics[width=.9\linewidth]{chapter3/images/gridworld_snapshot.png}
-    \caption{Snapshot of an Adversarial Grid World (AGW, 10$\times$10) episode. The agent (blue) navigates toward the goal (gold) while avoiding obstacles (red).}
-    \label{fig:gw_snapshot}
-\end{figure}
-
-\begin{table}[ht]
+The AGW domain is a discrete grid navigation environment, with default size $10 \times 10$ (chapter-specific variations are noted where used). At the start of each episode the agent is placed at the top-left corner and must reach a uniformly random goal cell; an adversary dynamically places obstacles to impede navigation. The adversary has no direct knowledge of the goal location and operates only on the agent's past actions and predicted next action, subject to a minimum distance constraint from the agent. Episodes terminate upon goal arrival or after a maximum of 100 steps (default; chapter-specific caps noted where used). The observation space is 13-dimensional (Table~\ref{tab:obs_features}),
+\begin{table}
     \centering
     \caption{Observation features of the Adversarial Grid World (AGW, 10$\times$10); values normalized to $[-1,1]$.}
     \label{tab:obs_features}
@@ -190,6 +183,14 @@ The AGW domain is a discrete grid navigation environment, with default size $10 
     \hline
     \end{tabular}
 \end{table}
+all features normalized to $[-1,1]$. The action space is $\mathcal{A} = \{\texttt{UP},\texttt{DOWN},\texttt{LEFT},\texttt{RIGHT}\}$; the agent may attempt any action at any time, but actions directed into a wall or obstacle result in the agent remaining in place for that timestep. The base task signal is $P = +1$ for reaching the goal and $P = -1$ for failure. Figure~\ref{fig:gw_snapshot}
+\begin{figure}
+    \centering
+    \includegraphics[width=.9\linewidth]{chapter3/images/gridworld_snapshot.png}
+    \caption{Snapshot of an Adversarial Grid World (AGW, 10$\times$10) episode. The agent (blue) navigates toward the goal (gold) while avoiding obstacles (red).}
+    \label{fig:gw_snapshot}
+\end{figure}
+shows a single timestep.
 
 \paragraph{Adversary modes.} During \textit{training} the adversary operates in \textbf{heuristic mode}: it places obstacles on cells lying on the agent's shortest path to the goal, without reference to any learned model. During \textit{evaluation} the adversary switches to \textbf{adaptive mode}: it maintains an internal surrogate observer, predicts the agent's next action, and places an obstacle to block that action. Obstacle placement probability defaults to $p_{\text{obs}} = 0.15$ per step unless otherwise noted.
 
@@ -200,7 +201,7 @@ The AGW domain is a discrete grid navigation environment, with default size $10 
 
 SaM is a continuous 2D pursuit-evasion arena. A minnow tries to reach the opposite boundary while a shark attempts to intercept it. Both agents spawn at random locations on opposite walls, obey Dubins path constraints~\cite{dubins1957curves} (the minimum-turning-radius model of curvature-bounded vehicles from the foundational paper on shortest paths with a prescribed initial and final tangent), and move at constant speeds. Episodes terminate under three mutually exclusive outcomes: \textit{goal} (the minnow's $x$-coordinate reaches the far boundary), \textit{capture} (the distance between minnow and shark drops below a fixed capture radius), and \textit{timeout} (the $200$-step simulated duration elapses without either agent winning). The minnow's terminal task signal is $P = +1$ on goal, $P = -1$ on capture, and $P = 0$ on timeout; in addition, the minnow receives a per-step shaping reward proportional to its horizontal progress toward the target boundary. Each episode spans a simulated duration with updates at 10 Hz. The observation is 12-dimensional (Table~\ref{tab:ch3:sam_obs_features}), normalized to $[-1,1]$. The action space is 2D continuous (speed, heading change). Surrogate accuracy in this domain uses $\varepsilon$-tolerant matching (Equation~\ref{eq:accuracy}) with $\varepsilon = 0.5$. Figures~\ref{fig:sm_traj1} and~\ref{fig:sm_traj2} in Chapter~\ref{ch:core_results} show example minnow trajectories at $\lambda = 0$ and $\lambda = 0.5$, respectively.
 
-\begin{table}[ht]
+\begin{table}
     \centering
     \caption{Observation features of the Sharks and Minnows (SaM) continuous pursuit-evasion environment, in the order returned by the environment's observation builder (from the minnow's perspective; the shark's observation mirrors positions and statuses). Wall distances are computed from the minnow's own $(x, y)$ position so the minnow's absolute pose is implicit in indices $0$--$3$. Values in indices $0$--$9$ are normalized to $[-1, +1]$; the two status flags (indices $10$--$11$) are tri-valued in $\{-1, 0, +1\}$ as described below. The plain $B$ here denotes the arena boundary length (a scalar), distinct from the calligraphic replay buffer $\mathcal{B}_e$ used in Algorithm~\ref{alg:sarl_core}; see the Nomenclature section for the full font-convention summary.}
     \label{tab:ch3:sam_obs_features}
@@ -236,7 +237,7 @@ Chapter~\ref{ch:domain_generalization} extends the evaluation to Rock-Paper-Scis
 \TUsubsection{Standard Training Protocol}
 Agents are trained using Algorithm~\ref{alg:sarl_core} with the following defaults unless otherwise noted:
 
-\begin{table}[ht]
+\begin{table}
     \centering
     \caption{Adversarial Grid World (AGW, 10$\times$10) standard training protocol parameters. Environment-specific parameters for Sharks and Minnows and the additional domains are given in Appendix~\ref{app:hyperparameters}.}
     \label{tab:training_params}
@@ -307,5 +308,4 @@ R_{\mathrm{MORL}} = (1 - |w|)\,P - w \cdot H(\pi), \quad H(\pi) = -\sum_a \pi(a 
 \end{equation}
 where $w \in [-1, +1]$ is swept analogously to $\lambda$. The sign convention is chosen to match SARL's $\lambda$: \textbf{negative $w$ maximizes policy entropy} (pushing the agent toward less-predictable, SAD-like behavior), \textbf{positive $w$ minimizes policy entropy} (pushing the agent toward deterministic, SAT-like behavior), and $w = 0$ reduces to standard task-only optimization. Under this convention, $w < 0$ corresponds to the same behavioral goal as $\lambda < 0$ in SARL, and $w > 0$ to the same behavioral goal as $\lambda > 0$, so rows of the comparison tables in later chapters line up directionally between the two methods. This baseline tests whether a fixed, hand-crafted unpredictability objective (entropy) can replicate the surrogate-mediated effects of SARL. The key comparison: SARL derives its secondary objective endogenously from a learned surrogate, creating a co-adaptive feedback loop absent from MORL.
 
-\bigskip
-\noindent With the framework fully specified, the next three chapters present empirical evaluation. Chapter~\ref{ch:core_results} reports core findings across the alignment spectrum and baseline comparisons. Chapter~\ref{ch:adaptive_modeling} probes robustness under adaptive pressure and curriculum training. Chapter~\ref{ch:benchmarking} systematically varies the surrogate family to characterize the capacity-alignment interaction.
+With the framework fully specified, the next three chapters present empirical evaluation. Chapter~\ref{ch:core_results} reports core findings across the alignment spectrum and baseline comparisons. Chapter~\ref{ch:adaptive_modeling} probes robustness under adaptive pressure and curriculum training. Chapter~\ref{ch:benchmarking} systematically varies the surrogate family to characterize the capacity-alignment interaction.

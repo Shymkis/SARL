@@ -383,27 +383,28 @@
         
 \def\afteracknowledgementsp{
     \singlespace
-    \tableofcontents
-    \addcontentsline{toc}{section}{\contentsadj TABLE OF CONTENTS}
+    % Front-matter list self-entries must record the FIRST page of each section.
+    % The stock \tableofcontents/\listoftables/\listoffigures place \addcontentsline
+    % after the list, so the deferred \write shipped on the section's LAST page.
+    % Expanding each list to its primitives lets \addcontentsline sit between the
+    % (already clearpaged) \chapter* heading and \@starttoc, so \thepage resolves to
+    % the section's opening page. -JS
+    \chapter*{\contentsname}%
+    \addcontentsline{toc}{section}{\contentsadj TABLE OF CONTENTS}%
+    \@starttoc{toc}%
     \iftablespage
-        \listoftables
-        \addtocontents{toc}{\protect{\hfill \ }}
-        %\addtocontents{toc}{\protect{\vspace{10pt}}}
-        % begin change by RDR 2013-08-17
-        %\addtocontents{lot}{\protect{\hfill Page}}
-                        \addtocontents{lot}{\protect{\vspace{\baselineskip}}}
-        % end change
-        \addcontentsline{toc}{section}{\contentsadj LIST OF TABLES}
+        \addtocontents{toc}{\protect{\hfill \ }}%
+        \chapter*{\listtablename}%
+        \addcontentsline{toc}{section}{\contentsadj LIST OF TABLES}%
+        \addtocontents{lot}{\protect{\vspace{\baselineskip}}}%
+        \@starttoc{lot}%
     \fi
     \iffigurespage
-        \listoffigures
-        \addtocontents{toc}{\protect{\hfill \ }}
-        %\addtocontents{toc}{\protect{\vspace{10pt}}}
-        % begin change by RDR 2013-08-17
-        %\addtocontents{lof}{\protect{\hfill Page}}
-                                \addtocontents{lof}{\protect{\vspace{\baselineskip}}}
-% end change
-        \addcontentsline{toc}{section}{\contentsadj LIST OF FIGURES}
+        \addtocontents{toc}{\protect{\hfill \ }}%
+        \chapter*{\listfigurename}%
+        \addcontentsline{toc}{section}{\contentsadj LIST OF FIGURES}%
+        \addtocontents{lof}{\protect{\vspace{\baselineskip}}}%
+        \@starttoc{lof}%
     \fi
     \doublespace
     \clearpage
